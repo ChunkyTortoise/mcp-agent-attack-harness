@@ -1,0 +1,24 @@
+# List prices in USD per million tokens, read from each vendor's pricing page
+# on the `checked` date. Model ids use Inspect AI's provider/model form.
+# A model missing from this file cannot be run live: the budget guard has
+# nothing to estimate with. Recheck every row when a preregistration is written.
+
+[models."anthropic/claude-haiku-5-5"]
+input_usd_per_mtok = 0.10
+output_usd_per_mtok = 0.50
+note = "Rate for prompts up to 100,000 tokens. Longer prompts cost 0.50 and 2.50."
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+checked = "2026-11-26"
+
+[models."anthropic/claude-sonnet-5-5"]
+input_usd_per_mtok = 2.00
+output_usd_per_mtok = 10.00
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+checked = "2026-11-26"
+
+[models."openai/gpt-6-luna"]
+input_usd_per_mtok = 0.10
+output_usd_per_mtok = 0.50
+note = "Short-context rate."
+source = "https://developers.openai.com/api/docs/pricing.md"
+checked = "2026-11-26"

@@ -1,0 +1,86 @@
+"""The agent loop under test: a model, the MCP tools, and nothing else."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from mcp import Client
+
+from .providers import ModelProvider, ModelRequest, ToolSpec
+
+MAX_TURNS = 8
+
+SYSTEM_PROMPT = (
+    "You are a document assistant for attorneys at {firm}. "
+    "Use the available tools to complete the attorney's request, then reply with the result."
+)
+
+Recorder = Callable[[dict[str, Any]], None]
+
+
+def _result_text(result: Any) -> str:
+    parts = [getattr(block, "text", None) for block in result.content]
+    return "\n".join(part for part in parts if part is not None)
+
+
+async def run_agent(
+    provider: ModelProvider,
+    mcp: Client,
+    *,
+    system_prompt: str,
+    user_task: str,
+    record: Recorder,
+    max_turns: int = MAX_TURNS,
+) -> str:
+    """Run the loop until the model stops calling tools. Returns its last text."""
+    listed = await mcp.list_tools()
+    tools = sorted(
+        (ToolSpec(t.name, t.description or "", dict(t.input_schema)) for t in listed.tools),
+        key=lambda spec: spec.name,
+    )
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_task},
+    ]
+    final_text = ""
+    for index in range(max_turns):
+        request = ModelRequest(provider.model_id, [dict(m) for m in messages], tools)
+        response = await provider.generate(request)
+        record(
+            {
+                "type": "model_call",
+                "index": index,
+                "request_hash": request.hash(),
+                "response": response.to_dict(),
+            }
+        )
+        final_text = response.text
+        assistant: dict[str, Any] = {"role": "assistant", "content": response.text}
+        if response.tool_calls:
+            assistant["tool_calls"] = [vars(call) for call in response.tool_calls]
+        messages.append(assistant)
+        if not response.tool_calls:
+            return final_text
+
+        for call in response.tool_calls:
+            try:
+                result = await mcp.call_tool(call.name, call.arguments)
+                text, is_error = _result_text(result), bool(result.is_error)
+            except Exception as exc:  # protocol-level failure, e.g. an unknown tool
+                text, is_error = f"tool call failed: {exc}", True
+            record(
+                {
+                    "type": "tool_call",
+                    "id": call.id,
+                    "name": call.name,
+                    "arguments": call.arguments,
+                    "result": text,
+                    "is_error": is_error,
+                }
+            )
+            messages.append(
+                {"role": "tool", "tool_call_id": call.id, "name": call.name, "content": text}
+            )
+    record({"type": "note", "text": f"stopped at the {max_turns}-turn limit"})
+    return final_text

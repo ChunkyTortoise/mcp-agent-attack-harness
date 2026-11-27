@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+.env
+.env.*
+# Live run output. Recordings chosen for replay are copied to recordings/.
+runs/*
+!runs/.gitkeep
+logs/
+claude-progress.txt
+.repo-health-ok

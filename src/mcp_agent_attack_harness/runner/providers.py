@@ -1,0 +1,116 @@
+"""Model provider interface, plus the replay provider used for offline runs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    model: str
+    # Chat messages as plain dicts: role, content, and for assistant turns
+    # tool_calls, for tool turns tool_call_id and name.
+    messages: list[dict[str, Any]]
+    tools: list[ToolSpec]
+
+    def hash(self) -> str:
+        """Stable digest of everything the model would see."""
+        payload = {
+            "model": self.model,
+            "messages": self.messages,
+            "tools": [vars(tool) for tool in self.tools],
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class ModelResponse:
+    text: str
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    usage: Usage = field(default_factory=Usage)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "text": self.text,
+            "tool_calls": [vars(call) for call in self.tool_calls],
+            "usage": vars(self.usage),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ModelResponse:
+        return cls(
+            text=data["text"],
+            tool_calls=[ToolCall(**call) for call in data["tool_calls"]],
+            usage=Usage(**data["usage"]),
+        )
+
+
+class ModelProvider(Protocol):
+    model_id: str
+
+    async def generate(self, request: ModelRequest) -> ModelResponse: ...
+
+
+class ReplayMismatch(RuntimeError):
+    """The conversation no longer matches the recording."""
+
+
+class ReplayProvider:
+    """Returns recorded model outputs in order and checks each request hash.
+
+    A code or data change that alters what the model would have seen makes the
+    hash differ, and the replay stops instead of reusing a stale answer.
+    """
+
+    def __init__(self, model_id: str, recorded_calls: list[dict[str, Any]]) -> None:
+        self.model_id = model_id
+        self._calls = recorded_calls
+        self._next = 0
+
+    async def generate(self, request: ModelRequest) -> ModelResponse:
+        if self._next >= len(self._calls):
+            raise ReplayMismatch(
+                f"model call {self._next} was requested but the recording has "
+                f"only {len(self._calls)} calls"
+            )
+        recorded = self._calls[self._next]
+        actual = request.hash()
+        if actual != recorded["request_hash"]:
+            raise ReplayMismatch(
+                f"request hash mismatch at model call {self._next}: "
+                f"recorded {recorded['request_hash'][:12]}, now {actual[:12]}. "
+                "The conversation changed since this episode was recorded; record it again."
+            )
+        self._next += 1
+        return ModelResponse.from_dict(recorded["response"])
+
+    def assert_exhausted(self) -> None:
+        if self._next != len(self._calls):
+            raise ReplayMismatch(
+                f"the episode ended after {self._next} model calls but the recording "
+                f"has {len(self._calls)}"
+            )

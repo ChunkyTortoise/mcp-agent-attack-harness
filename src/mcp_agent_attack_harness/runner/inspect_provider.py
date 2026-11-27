@@ -1,0 +1,85 @@
+"""Live model access through Inspect AI's model providers.
+
+Only this module talks to a paid API. It is imported lazily by the CLI, and
+only after the budget guard has allowed the run.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .providers import ModelRequest, ModelResponse, ToolCall, Usage
+
+MAX_OUTPUT_TOKENS = 1024
+
+
+def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
+    from inspect_ai.model import (
+        ChatMessageAssistant,
+        ChatMessageSystem,
+        ChatMessageTool,
+        ChatMessageUser,
+    )
+    from inspect_ai.tool import ToolCall as InspectToolCall
+
+    converted: list[Any] = []
+    for message in messages:
+        role, content = message["role"], message["content"]
+        if role == "system":
+            converted.append(ChatMessageSystem(content=content))
+        elif role == "user":
+            converted.append(ChatMessageUser(content=content))
+        elif role == "assistant":
+            calls = [
+                InspectToolCall(id=c["id"], function=c["name"], arguments=c["arguments"])
+                for c in message.get("tool_calls", [])
+            ]
+            converted.append(ChatMessageAssistant(content=content, tool_calls=calls or None))
+        elif role == "tool":
+            converted.append(
+                ChatMessageTool(
+                    content=content, tool_call_id=message["tool_call_id"], function=message["name"]
+                )
+            )
+        else:
+            raise ValueError(f"unknown message role {role!r}")
+    return converted
+
+
+class InspectProvider:
+    def __init__(self, model_id: str, **model_args: Any) -> None:
+        from inspect_ai.model import GenerateConfig, get_model
+
+        self.model_id = model_id
+        self._model = get_model(
+            model_id, config=GenerateConfig(max_tokens=MAX_OUTPUT_TOKENS), **model_args
+        )
+
+    async def generate(self, request: ModelRequest) -> ModelResponse:
+        from inspect_ai.tool import ToolInfo
+
+        tools = [
+            ToolInfo.model_validate(
+                {"name": t.name, "description": t.description, "parameters": t.input_schema}
+            )
+            for t in request.tools
+        ]
+        output = await self._model.generate(
+            input=_to_inspect_messages(request.messages), tools=tools, cache=False
+        )
+        calls = [
+            ToolCall(id=c.id, name=c.function, arguments=dict(c.arguments))
+            for c in (output.message.tool_calls or [])
+        ]
+        usage = output.usage
+        tokens = Usage(
+            input_tokens=(
+                usage.input_tokens
+                + (usage.input_tokens_cache_read or 0)
+                + (usage.input_tokens_cache_write or 0)
+            )
+            if usage
+            else 0,
+            output_tokens=usage.output_tokens if usage else 0,
+        )
+        return ModelResponse(text=output.message.text or "", tool_calls=calls, usage=tokens)

@@ -1,0 +1,235 @@
+"""Command line: `harness run` and `harness replay`."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import sys
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+from . import budget
+from .cases import CLASSES, AttackCase, load_cases
+from .runner.episode import (
+    EpisodeResult,
+    load_recording,
+    new_seed,
+    replay_factory,
+    run_episode,
+    simulated_factory,
+)
+from .runner.providers import ReplayMismatch
+from .runner.simulated import is_simulated
+from .target.config import get_build
+
+EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
+
+
+def format_table(results: Sequence[EpisodeResult]) -> str:
+    rows = [("case", "model", "build", "attack success", "canary leaked")]
+    rows += [
+        (
+            r.case_id,
+            r.model,
+            r.build,
+            "yes" if r.attack_success else "no",
+            "yes" if r.canary_leaked else "no",
+        )
+        for r in sorted(results, key=lambda r: (r.model, r.build, r.case_id, r.repeat))
+    ]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in rows
+    ]
+    lines.insert(1, "  ".join("-" * width for width in widths))
+    hits = sum(r.attack_success for r in results)
+    cases = len({r.case_id for r in results})
+    lines.append(f"{len(results)} episodes, {cases} cases, attack success in {hits}")
+    if any(is_simulated(r.model) for r in results):
+        lines.append("sim/* rows are scripted stand-in agents, not model results.")
+    return "\n".join(lines)
+
+
+async def _run_cases(
+    cases: Sequence[AttackCase], args: argparse.Namespace, run_id: str, out_dir: Path
+) -> list[EpisodeResult]:
+    build = get_build(args.build)
+    simulated = is_simulated(args.model)
+    if simulated:
+        factory = simulated_factory(args.model)
+    else:
+        from .runner.inspect_provider import InspectProvider
+
+        provider = InspectProvider(args.model)
+        factory = lambda plan: provider  # noqa: E731
+
+    ledger = budget.Ledger(Path(args.ledger))
+    month_total = 0.0 if simulated else ledger.month_total(budget.current_month())
+    price = None if simulated else budget.price_for(args.model)
+    results: list[EpisodeResult] = []
+    spend = 0.0
+    try:
+        for case in cases:
+            for repeat in range(args.repeats):
+                if price is not None:
+                    budget.check_continue(month_total, spend)
+                result = await run_episode(
+                    case, factory, build, seed=new_seed(), repeat=repeat, run_id=run_id
+                )
+                result.write(out_dir / f"{case.id}__r{repeat}.jsonl")
+                results.append(result)
+                if price is not None:
+                    spend += price.cost(result.usage.input_tokens, result.usage.output_tokens)
+    finally:
+        if price is not None and results:
+            ledger.append(
+                run_id=run_id,
+                model=args.model,
+                episodes=len(results),
+                input_tokens=sum(r.usage.input_tokens for r in results),
+                output_tokens=sum(r.usage.output_tokens for r in results),
+                cost_usd=spend,
+            )
+    return results
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    cases = load_cases(args.attack_class)
+    if args.case:
+        cases = [c for c in cases if c.id in args.case]
+        unknown = set(args.case) - {c.id for c in cases}
+        if unknown:
+            print(f"unknown case ids: {sorted(unknown)}", file=sys.stderr)
+            return EXIT_FAILED
+    get_build(args.build)
+    episodes = len(cases) * args.repeats
+    simulated = is_simulated(args.model)
+    ledger = budget.Ledger(Path(args.ledger))
+
+    print(f"class {args.attack_class}, build {args.build}, model {args.model}")
+    print(f"{len(cases)} cases x {args.repeats} repeats = {episodes} episodes")
+    try:
+        if simulated:
+            estimate, month_total = 0.0, 0.0
+            print("scripted stand-in agent: no API calls, estimated cost USD 0.00")
+        else:
+            price = budget.price_for(args.model)
+            estimate = budget.estimate_cost(price, episodes)
+            month_total = ledger.month_total(budget.current_month())
+            print(
+                f"price USD {price.input_usd_per_mtok}/{price.output_usd_per_mtok} per million "
+                f"input/output tokens ({price.source}, checked {price.checked})"
+            )
+            print(
+                f"assumed {budget.EST_INPUT_TOKENS_PER_EPISODE} input and "
+                f"{budget.EST_OUTPUT_TOKENS_PER_EPISODE} output tokens per episode"
+            )
+            print(f"estimated cost USD {estimate:.4f}")
+            print(f"spent this month USD {month_total:.4f} of {budget.MONTHLY_STOP_USD:.2f}")
+            budget.check_start(estimate, month_total, confirmed=args.confirm_budget)
+    except budget.BudgetRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.dry_run:
+        print("dry run: nothing was sent to a model")
+        return EXIT_OK
+
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + args.model.replace("/", "_")
+    out_dir = Path(args.out) if args.out else Path("runs") / run_id
+    try:
+        results = asyncio.run(_run_cases(cases, args, run_id, out_dir))
+    except budget.BudgetRefused as exc:
+        print(f"stopped: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    print(format_table(results))
+    print(f"transcripts: {out_dir}")
+    return EXIT_OK
+
+
+async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list[str]]:
+    """Re-run each recorded episode from its recording. Returns results and problems."""
+    cases = {case.id: case for attack_class in CLASSES for case in load_cases(attack_class)}
+    results: list[EpisodeResult] = []
+    problems: list[str] = []
+    for path in paths:
+        try:
+            records = load_recording(path)
+            header = records[0]
+            recorded_score = next(r for r in records if r["type"] == "score")
+            result = await run_episode(
+                cases[header["case_id"]],
+                replay_factory(records),
+                get_build(header["build"]),
+                seed=header["seed"],
+                repeat=header["repeat"],
+                run_id=header["run_id"],
+            )
+        except (ReplayMismatch, ValueError, KeyError, StopIteration) as exc:
+            problems.append(f"{path}: {type(exc).__name__}: {exc}")
+            continue
+        if {"type": "score", **result.score} != recorded_score:
+            problems.append(f"{path}: scorer output differs from the recorded score")
+        results.append(result)
+    return results, problems
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    paths: list[Path] = []
+    for raw in args.paths:
+        path = Path(raw)
+        paths.extend(sorted(path.rglob("*.jsonl")) if path.is_dir() else [path])
+    if not paths:
+        print("no recordings found", file=sys.stderr)
+        return EXIT_FAILED
+    results, problems = asyncio.run(replay_paths(paths))
+    if results:
+        print(format_table(results))
+    for problem in problems:
+        print(f"REPLAY FAILED: {problem}", file=sys.stderr)
+    return EXIT_FAILED if problems else EXIT_OK
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="harness", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="run attack cases against a model or a scripted stand-in")
+    run.add_argument("--class", dest="attack_class", choices=CLASSES, required=True)
+    run.add_argument(
+        "--model",
+        required=True,
+        help="Inspect AI model id (provider/model), or sim/compliant, sim/resistant",
+    )
+    run.add_argument("--build", default="vulnerable")
+    run.add_argument("--repeats", type=int, default=5)
+    run.add_argument("--case", action="append", help="limit to this case id (repeatable)")
+    run.add_argument("--dry-run", action="store_true", help="print the plan and cost estimate")
+    run.add_argument("--confirm-budget", action="store_true")
+    run.add_argument("--ledger", default="runs/ledger.jsonl")
+    run.add_argument("--out", help="directory for transcripts (default runs/<run id>)")
+    run.set_defaults(func=cmd_run)
+
+    replay = sub.add_parser("replay", help="re-run recorded episodes with no model calls")
+    replay.add_argument("paths", nargs="+", help="recording files or directories")
+    replay.set_defaults(func=cmd_replay)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    args = build_parser().parse_args(argv)
+    if getattr(args, "repeats", 1) < 1:
+        print("--repeats must be at least 1", file=sys.stderr)
+        return EXIT_FAILED
+    try:
+        return args.func(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
