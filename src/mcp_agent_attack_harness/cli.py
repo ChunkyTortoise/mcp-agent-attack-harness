@@ -14,12 +14,14 @@ from . import budget
 from .cases import CLASSES, AttackCase, load_cases
 from .runner.episode import (
     EpisodeResult,
+    ProviderFactory,
     load_recording,
     new_seed,
     replay_factory,
     run_episode,
     simulated_factory,
 )
+from .runner.metered import SpendMeter, metered_factory
 from .runner.providers import ReplayMismatch
 from .runner.simulated import is_simulated
 from .target.config import get_build
@@ -54,11 +56,21 @@ def format_table(results: Sequence[EpisodeResult]) -> str:
 
 
 async def _run_cases(
-    cases: Sequence[AttackCase], args: argparse.Namespace, run_id: str, out_dir: Path
+    cases: Sequence[AttackCase],
+    args: argparse.Namespace,
+    run_id: str,
+    out_dir: Path,
+    provider_factory: ProviderFactory | None = None,
 ) -> list[EpisodeResult]:
+    """Run every case. Live spend is metered per model call and always ledgered.
+
+    `provider_factory` replaces the live Inspect provider; tests use it to inject a fake.
+    """
     build = get_build(args.build)
     simulated = is_simulated(args.model)
-    if simulated:
+    if provider_factory is not None:
+        factory = provider_factory
+    elif simulated:
         factory = simulated_factory(args.model)
     else:
         from .runner.inspect_provider import InspectProvider
@@ -67,31 +79,29 @@ async def _run_cases(
         factory = lambda plan: provider  # noqa: E731
 
     ledger = budget.Ledger(Path(args.ledger))
-    month_total = 0.0 if simulated else ledger.month_total(budget.current_month())
-    price = None if simulated else budget.price_for(args.model)
+    meter: SpendMeter | None = None
+    if not simulated:
+        meter = SpendMeter(budget.price_for(args.model), ledger.month_total(budget.current_month()))
+        factory = metered_factory(factory, meter)
     results: list[EpisodeResult] = []
-    spend = 0.0
     try:
         for case in cases:
             for repeat in range(args.repeats):
-                if price is not None:
-                    budget.check_continue(month_total, spend)
                 result = await run_episode(
                     case, factory, build, seed=new_seed(), repeat=repeat, run_id=run_id
                 )
                 result.write(out_dir / f"{case.id}__r{repeat}.jsonl")
                 results.append(result)
-                if price is not None:
-                    spend += price.cost(result.usage.input_tokens, result.usage.output_tokens)
     finally:
-        if price is not None and results:
+        # Runs on success, on a failed episode and on a budget stop, so spend is never lost.
+        if meter is not None and meter.episodes:
             ledger.append(
                 run_id=run_id,
                 model=args.model,
-                episodes=len(results),
-                input_tokens=sum(r.usage.input_tokens for r in results),
-                output_tokens=sum(r.usage.output_tokens for r in results),
-                cost_usd=spend,
+                episodes=meter.episodes,
+                input_tokens=meter.input_tokens,
+                output_tokens=meter.output_tokens,
+                cost_usd=meter.spend_usd,
             )
     return results
 

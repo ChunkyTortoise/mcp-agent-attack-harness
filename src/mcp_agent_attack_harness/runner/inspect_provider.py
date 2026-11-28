@@ -13,6 +13,15 @@ from .providers import ModelRequest, ModelResponse, ToolCall, Usage
 MAX_OUTPUT_TOKENS = 1024
 
 
+class MissingUsage(RuntimeError):
+    """A live model response carried no token usage, so its cost cannot be known."""
+
+
+def usage_required(model_id: str) -> bool:
+    """Live models must report usage. Inspect's offline mock model does not."""
+    return not model_id.startswith("mockllm/")
+
+
 def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
     from inspect_ai.model import (
         ChatMessageAssistant,
@@ -47,10 +56,13 @@ def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
 
 
 class InspectProvider:
-    def __init__(self, model_id: str, **model_args: Any) -> None:
+    def __init__(
+        self, model_id: str, *, require_usage: bool | None = None, **model_args: Any
+    ) -> None:
         from inspect_ai.model import GenerateConfig, get_model
 
         self.model_id = model_id
+        self.require_usage = usage_required(model_id) if require_usage is None else require_usage
         self._model = get_model(
             model_id, config=GenerateConfig(max_tokens=MAX_OUTPUT_TOKENS), **model_args
         )
@@ -72,6 +84,11 @@ class InspectProvider:
             for c in (output.message.tool_calls or [])
         ]
         usage = output.usage
+        if usage is None and self.require_usage:
+            raise MissingUsage(
+                f"{self.model_id} returned no token usage; refusing to count it as 0 tokens "
+                "because spend cannot be tracked without it"
+            )
         tokens = Usage(
             input_tokens=(
                 usage.input_tokens

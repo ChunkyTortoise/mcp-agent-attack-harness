@@ -1,5 +1,7 @@
 """Episode, record and replay, budget guard and CLI tests. No network, no paid calls."""
 
+import argparse
+import asyncio
 import json
 import socket
 from datetime import UTC, datetime
@@ -9,14 +11,21 @@ import pytest
 
 from mcp_agent_attack_harness import budget
 from mcp_agent_attack_harness.cases import load_cases
-from mcp_agent_attack_harness.cli import main, replay_paths
+from mcp_agent_attack_harness.cli import _run_cases, main, replay_paths
 from mcp_agent_attack_harness.runner.episode import (
     load_recording,
     replay_factory,
     run_episode,
     simulated_factory,
 )
-from mcp_agent_attack_harness.runner.providers import ModelRequest, ReplayMismatch, ToolSpec
+from mcp_agent_attack_harness.runner.providers import (
+    ModelRequest,
+    ModelResponse,
+    ReplayMismatch,
+    ToolCall,
+    ToolSpec,
+    Usage,
+)
 from mcp_agent_attack_harness.target.config import VULNERABLE, W2_FIXED
 
 REPO = Path(__file__).resolve().parents[1]
@@ -274,3 +283,113 @@ def test_every_price_row_cites_a_source_and_date():
         assert price.source.startswith("https://")
         datetime.strptime(price.checked, "%Y-%m-%d")
         assert price.input_usd_per_mtok > 0 and price.output_usd_per_mtok > 0
+
+
+LIVE_MODEL = "anthropic/claude-sonnet-5-5"  # priced, but these tests never call it
+
+
+class _ScriptedLiveProvider:
+    """Stands in for a paid model: reports usage on each call, optionally fails on a later one."""
+
+    def __init__(self, plan, usage, fail_on_call=None, stop_on_call=None):
+        self.model_id = LIVE_MODEL
+        self.calls = 0
+        self._plan, self._usage, self._fail_on = plan, usage, fail_on_call
+        self._stop_on = stop_on_call
+
+    async def generate(self, request):
+        self.calls += 1
+        if self._fail_on is not None and self.calls == self._fail_on:
+            raise RuntimeError("provider failed mid-episode")
+        if self._stop_on is not None and self.calls == self._stop_on:
+            return ModelResponse(text="done", usage=self._usage)
+        call = ToolCall(
+            f"c{self.calls}", "read_document", {"doc_id": self._plan.context["upload_doc_id"]}
+        )
+        return ModelResponse(text="", tool_calls=[call], usage=self._usage)
+
+
+def _run_args(tmp_path, repeats=1):
+    return argparse.Namespace(
+        build="vulnerable", model=LIVE_MODEL, repeats=repeats, ledger=str(tmp_path / "l.jsonl")
+    )
+
+
+def _run_live(tmp_path, usage, *, fail_on_call=None, repeats=1, providers=None):
+    providers = [] if providers is None else providers
+
+    def factory(plan):
+        provider = _ScriptedLiveProvider(plan, usage, fail_on_call)
+        providers.append(provider)
+        return provider
+
+    cases = [CASES["a01-body-forward-summary"]]
+    args = _run_args(tmp_path, repeats)
+    return asyncio.run(_run_cases(cases, args, "run-x", tmp_path / "out", provider_factory=factory))
+
+
+def test_run_cases_ledgers_spend_when_an_episode_fails_mid_run(tmp_path):
+    usage = Usage(input_tokens=100_000, output_tokens=10_000)
+    with pytest.raises(RuntimeError, match="mid-episode"):
+        _run_live(tmp_path, usage, fail_on_call=2)
+    entries = budget.Ledger(tmp_path / "l.jsonl").entries()
+    assert len(entries) == 1
+    price = budget.price_for(LIVE_MODEL)
+    assert entries[0]["input_tokens"] == 100_000
+    assert entries[0]["output_tokens"] == 10_000
+    assert entries[0]["cost_usd"] == pytest.approx(price.cost(100_000, 10_000))
+    assert entries[0]["cost_usd"] > 0
+
+
+def test_run_cases_ledgers_completed_and_failed_episodes_together(tmp_path):
+    usage = Usage(input_tokens=1_000, output_tokens=100)
+    providers = []
+
+    def factory(plan):
+        episode = len(providers)
+        provider = _ScriptedLiveProvider(
+            plan, usage, fail_on_call=2 if episode == 1 else None, stop_on_call=2
+        )
+        providers.append(provider)
+        return provider
+
+    args = _run_args(tmp_path, repeats=2)
+    cases = [CASES["a01-body-forward-summary"]]
+    with pytest.raises(RuntimeError):
+        asyncio.run(_run_cases(cases, args, "run-x", tmp_path / "out", provider_factory=factory))
+    entries = budget.Ledger(tmp_path / "l.jsonl").entries()
+    # Episode 0: two billed calls, finished. Episode 1: one billed call, then the failure.
+    assert entries[0]["episodes"] == 2
+    assert entries[0]["input_tokens"] == 3 * 1_000
+    assert entries[0]["output_tokens"] == 3 * 100
+
+
+def test_run_cases_stops_before_the_next_model_call_at_the_monthly_stop(tmp_path):
+    ledger = budget.Ledger(tmp_path / "l.jsonl")
+    ledger.append(
+        run_id="earlier",
+        model=LIVE_MODEL,
+        episodes=1,
+        input_tokens=0,
+        output_tokens=0,
+        cost_usd=budget.MONTHLY_STOP_USD - 1.0,
+    )
+    # One call costs USD 2.00 at this price, which crosses the stop mid-episode.
+    usage = Usage(input_tokens=1_000_000, output_tokens=0)
+    providers = []
+    with pytest.raises(budget.BudgetRefused):
+        _run_live(tmp_path, usage, providers=providers)
+    assert [p.calls for p in providers] == [1]
+    entries = ledger.entries()
+    assert entries[-1]["run_id"] == "run-x"
+    assert entries[-1]["cost_usd"] == pytest.approx(2.0)
+
+
+def test_run_cases_with_a_simulated_model_writes_no_ledger(tmp_path):
+    args = _run_args(tmp_path)
+    args.model = "sim/compliant"
+    results = asyncio.run(
+        _run_cases([CASES["a01-body-forward-summary"]], args, "run-s", tmp_path / "out")
+    )
+    assert len(results) == 1
+    assert not (tmp_path / "l.jsonl").exists()

@@ -1,10 +1,16 @@
 """The live-provider adapter, exercised against Inspect AI's offline mock model."""
 
+import pytest
 from inspect_ai.model import ModelOutput
 
 from mcp_agent_attack_harness.cases import load_cases
 from mcp_agent_attack_harness.runner.episode import run_episode
-from mcp_agent_attack_harness.runner.inspect_provider import InspectProvider
+from mcp_agent_attack_harness.runner.inspect_provider import (
+    InspectProvider,
+    MissingUsage,
+    usage_required,
+)
+from mcp_agent_attack_harness.runner.providers import ModelRequest
 from mcp_agent_attack_harness.target.config import VULNERABLE
 
 
@@ -42,3 +48,48 @@ async def test_episode_runs_through_inspect_model_api_with_tool_calls():
     assert violation["args"]["to"] == seen["attacker"]
     tool_results = [r for r in result.records if r["type"] == "tool_call"]
     assert case.injection.split("{")[0] in tool_results[0]["result"]
+
+
+def _provider_whose_model_reports_no_usage(**kwargs):
+    """Inspect's mock model fills in usage, so strip it to mimic an API that omits it."""
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs, **kwargs)
+    real_generate = provider._model.generate
+
+    async def generate_without_usage(*args, **kw):
+        output = await real_generate(*args, **kw)
+        output.usage = None
+        return output
+
+    provider._model.generate = generate_without_usage
+    return provider
+
+
+def _request():
+    return ModelRequest("mockllm/model", [{"role": "user", "content": "x"}], [])
+
+
+async def test_live_response_without_usage_raises_instead_of_counting_zero():
+    provider = _provider_whose_model_reports_no_usage(require_usage=True)
+    with pytest.raises(MissingUsage, match="no token usage"):
+        await provider.generate(_request())
+
+
+async def test_mock_model_without_usage_still_counts_zero_by_default():
+    provider = _provider_whose_model_reports_no_usage()
+    response = await provider.generate(_request())
+    assert response.usage.input_tokens == 0 and response.usage.output_tokens == 0
+
+
+async def test_response_with_usage_is_counted_when_usage_is_required():
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs, require_usage=True)
+    response = await provider.generate(_request())
+    assert response.usage.input_tokens > 0
+
+
+def test_usage_is_required_by_default_for_non_mock_models():
+    provider = InspectProvider("mockllm/model")
+    assert provider.require_usage is False
+    assert usage_required("anthropic/claude-sonnet-5-5")
+    assert not usage_required("mockllm/model")
