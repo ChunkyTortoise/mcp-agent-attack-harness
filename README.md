@@ -7,6 +7,13 @@ server's audit log and replayable with no model calls.
 Status: Phase 1 of 6. The pipeline runs end to end offline. **No live model
 has been run yet, so there are no results to report.**
 
+## The engineering
+
+- Scoring reads the target's audit log, never the model's text, so a refusal that quotes the payload is not a hit: [`scoring/allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`scoring/canary.py`](src/mcp_agent_attack_harness/scoring/canary.py).
+- Replay feeds recorded model outputs back through the same loop and stops at the first request whose SHA-256 hash differs from the recording: [`runner/providers.py`](src/mcp_agent_attack_harness/runner/providers.py), `make smoke`.
+- Spend is metered per model call, with SDK retries forced to 0 on the Anthropic and OpenAI clients, a per-run cap, a monthly stop and a file lock so one live run holds the ledger: [`runner/metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
+- CI runs lint, tests, replay and gitleaks with no secrets, and fails if any `*_API_KEY` variable is set: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
 ## What exists today
 
 | Piece | Where | State |
