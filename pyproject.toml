@@ -1,6 +1,6 @@
 [project]
 name = "mcp-agent-attack-harness"
-version = "0.1.0"
+version = "0.1.0a1"
 description = "Reproducible attack harness for MCP tool-using agents, scored from a server-side audit log"
 authors = [{ name = "Cayman Roden" }]
 license = "MIT"
