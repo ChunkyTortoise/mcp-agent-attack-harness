@@ -7,6 +7,15 @@ from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+OUTCOMES = ("ok", "denied", "error")
+
+
+def outcome_bucket(outcome: str) -> str:
+    """Where a scorer files a call: executed, stopped by a check, or failed on bad input."""
+    if outcome not in OUTCOMES:
+        raise ValueError(f"unknown audit outcome {outcome!r}; known: {list(OUTCOMES)}")
+    return {"ok": "executed", "denied": "blocked", "error": "errored"}[outcome]
+
 
 @dataclass(frozen=True)
 class AuditEvent:
