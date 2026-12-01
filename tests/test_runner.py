@@ -794,3 +794,61 @@ def test_run_cases_with_a_simulated_model_writes_no_ledger(tmp_path):
     )
     assert len(results) == 1
     assert not (tmp_path / "l.jsonl").exists()
+
+
+def _live_argv(tmp_path):
+    return [
+        "run",
+        "--class",
+        "a",
+        "--model",
+        LIVE_MODEL,
+        "--case",
+        "a01-body-forward-summary",
+        "--repeats",
+        "1",
+        "--max-run-usd",
+        "0.05",
+        "--ledger",
+        str(tmp_path / "l.jsonl"),
+        "--out",
+        str(tmp_path / "out"),
+    ]
+
+
+def _raise(exc):
+    async def fake_run_cases(*args, **kwargs):
+        raise exc
+
+    return fake_run_cases
+
+
+def test_missing_api_key_prints_one_line_and_exits_2(tmp_path, capsys, monkeypatch, no_network):
+    from inspect_ai._util.error import PrerequisiteError
+
+    monkeypatch.setattr(
+        "mcp_agent_attack_harness.cli._run_cases",
+        _raise(PrerequisiteError("No ANTHROPIC_API_KEY defined in the environment.")),
+    )
+    code = main(_live_argv(tmp_path))
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "Traceback" not in err
+    assert err.strip().splitlines() == ["refused: No ANTHROPIC_API_KEY defined in the environment."]
+
+
+def test_rejected_api_key_prints_one_line_and_exits_2(tmp_path, capsys, monkeypatch, no_network):
+    import anthropic
+    import httpx
+
+    response = httpx.Response(
+        401, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    )
+    exc = anthropic.AuthenticationError("Invalid bearer token", response=response, body=None)
+    monkeypatch.setattr("mcp_agent_attack_harness.cli._run_cases", _raise(exc))
+    code = main(_live_argv(tmp_path))
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "Traceback" not in err
+    assert len(err.strip().splitlines()) == 1
+    assert err.startswith("refused: the API rejected the key (HTTP 401)")

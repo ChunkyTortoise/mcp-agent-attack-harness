@@ -216,9 +216,37 @@ def cmd_run(args: argparse.Namespace) -> int:
     except budget.BudgetRefused as exc:
         print(f"stopped: {exc}", file=sys.stderr)
         return EXIT_REFUSED
+    except Exception as exc:
+        refusal = _key_refusal(exc)
+        if refusal is None:
+            raise
+        print(f"refused: {refusal}", file=sys.stderr)
+        return EXIT_REFUSED
     print(format_table(results))
     print(f"transcripts: {out_dir}")
     return EXIT_OK
+
+
+def _key_refusal(exc: BaseException) -> str | None:
+    """One-line reason for a missing or rejected API key, or None for any other error.
+
+    Inspect raises PrerequisiteError when the key is absent; the Anthropic SDK raises
+    AuthenticationError on HTTP 401. Both are setup problems, not harness bugs, so they
+    get a refusal line instead of a traceback. Imports stay lazy: `anthropic` is optional.
+    """
+    from inspect_ai._util.error import PrerequisiteError
+
+    if isinstance(exc, PrerequisiteError):
+        return str(exc).strip()
+    try:
+        import anthropic
+    except ImportError:
+        return None
+    if isinstance(exc, anthropic.AuthenticationError):
+        request_id = getattr(exc, "request_id", None)
+        suffix = f" (request {request_id})" if request_id else ""
+        return f"the API rejected the key (HTTP 401){suffix}; check it with scripts/live-run"
+    return None
 
 
 async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list[str]]:
