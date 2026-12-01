@@ -8,9 +8,11 @@ from mcp_agent_attack_harness.runner.episode import run_episode
 from mcp_agent_attack_harness.runner.inspect_provider import (
     InspectProvider,
     MissingUsage,
+    RetriesNotAllowed,
+    sdk_retry_args,
     usage_required,
 )
-from mcp_agent_attack_harness.runner.providers import ModelRequest
+from mcp_agent_attack_harness.runner.providers import ModelRequest, NotSent
 from mcp_agent_attack_harness.target.config import VULNERABLE
 
 
@@ -153,3 +155,67 @@ async def test_live_request_without_max_tokens_is_refused_before_the_call():
     with pytest.raises(ValueError, match="max_tokens"):
         await provider.generate(_request(generation={}))
     assert called == []
+
+
+async def test_every_generate_call_turns_inspect_retries_off():
+    """Inspect retries without limit by default, inside one call the meter counts once."""
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs)
+    seen = {}
+    real_generate = provider._model.generate
+
+    async def capture(*args, **kw):
+        seen["config"] = kw.get("config")
+        return await real_generate(*args, **kw)
+
+    provider._model.generate = capture
+    request = ModelRequest(
+        "mockllm/model", [{"role": "user", "content": "x"}], [], {"max_tokens": 77}
+    )
+    await provider.generate(request)
+    assert seen["config"].max_retries == 0
+    assert seen["config"].max_tokens == 77
+
+
+async def test_request_that_asks_for_retries_is_refused_before_the_call():
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs)
+    called = []
+
+    async def spy(*args, **kw):
+        called.append(kw)
+
+    provider._model.generate = spy
+    request = ModelRequest(
+        "mockllm/model",
+        [{"role": "user", "content": "x"}],
+        [],
+        {"max_tokens": 77, "max_retries": 2},
+    )
+    with pytest.raises(NotSent, match="max_retries"):
+        await provider.generate(request)
+    assert called == []
+
+
+def test_paid_provider_clients_are_built_with_sdk_retries_off(monkeypatch):
+    import inspect_ai.model
+
+    seen = {}
+
+    def fake_get_model(model_id, **model_args):
+        seen[model_id] = model_args
+        return object()
+
+    monkeypatch.setattr(inspect_ai.model, "get_model", fake_get_model)
+    InspectProvider("anthropic/claude-sonnet-5-5")
+    InspectProvider("openai/gpt-6-luna", max_retries=0)
+    InspectProvider("mockllm/model")
+    assert seen["anthropic/claude-sonnet-5-5"] == {"max_retries": 0}
+    assert seen["openai/gpt-6-luna"] == {"max_retries": 0}
+    assert seen["mockllm/model"] == {}
+
+
+def test_paid_provider_with_sdk_retries_requested_is_refused():
+    with pytest.raises(RetriesNotAllowed, match="max_retries must be 0"):
+        sdk_retry_args("anthropic/claude-sonnet-5-5", {"max_retries": 2})
+    assert sdk_retry_args("mockllm/model", {"custom_outputs": []}) == {"custom_outputs": []}

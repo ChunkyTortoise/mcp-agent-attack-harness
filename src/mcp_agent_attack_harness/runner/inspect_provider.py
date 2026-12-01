@@ -15,6 +15,30 @@ class MissingUsage(RuntimeError):
     """A live model response carried no token usage, so its cost cannot be known."""
 
 
+# Providers whose SDK client retries by itself and takes `max_retries` as a client argument.
+SDK_RETRY_PREFIXES = ("anthropic/", "openai/")
+
+
+class RetriesNotAllowed(ValueError):
+    """A live provider was asked to retry inside one metered call."""
+
+
+def sdk_retry_args(model_id: str, model_args: dict[str, Any]) -> dict[str, Any]:
+    """Model args with the SDK client's own retries turned off for known paid providers.
+
+    The spend meter counts one call per `generate`. A client that retries inside that
+    call can be billed for attempts the meter never sees, so retries are refused.
+    """
+    if not model_id.startswith(SDK_RETRY_PREFIXES):
+        return model_args
+    if model_args.get("max_retries") not in (None, 0):
+        raise RetriesNotAllowed(
+            f"{model_id}: max_retries must be 0, got {model_args['max_retries']!r}; "
+            "each attempt has to be a separate metered call"
+        )
+    return {**model_args, "max_retries": 0}
+
+
 def usage_required(model_id: str) -> bool:
     """Live models must report usage. Inspect's offline mock model does not."""
     return not model_id.startswith("mockllm/")
@@ -61,7 +85,7 @@ class InspectProvider:
 
         self.model_id = model_id
         self.require_usage = usage_required(model_id) if require_usage is None else require_usage
-        self._model = get_model(model_id, **model_args)
+        self._model = get_model(model_id, **sdk_retry_args(model_id, model_args))
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         from inspect_ai.model import GenerateConfig
@@ -74,6 +98,13 @@ class InspectProvider:
                 "request's generation options"
             )
 
+        if request.generation.get("max_retries") not in (None, 0):
+            # Inspect retries inside one generate call; the meter would count one attempt.
+            raise NotSent(
+                f"refusing a call to {self.model_id} with max_retries="
+                f"{request.generation['max_retries']!r}; retries inside one call are not metered"
+            )
+
         tools = [
             ToolInfo.model_validate(
                 {"name": t.name, "description": t.description, "parameters": t.input_schema}
@@ -84,7 +115,9 @@ class InspectProvider:
             input=_to_inspect_messages(request.messages),
             tools=tools,
             # Options come from the request, so the hashed request is what was sent.
-            config=GenerateConfig(**request.generation),
+            # max_retries is client behaviour, not part of the request. Inspect's default
+            # is unlimited retries inside this one call, so it is always set to 0 here.
+            config=GenerateConfig(**{**request.generation, "max_retries": 0}),
             cache=False,
         )
         calls = [

@@ -78,6 +78,21 @@ the rest were added before the first paid run.
   a second run is refused. The system drops the lock if the process dies.
   POSIX only. Runs on two machines with separate ledgers are not covered.
 
+### Retries are off inside one metered call
+
+Checked on 2026-11-30. Inspect AI's `GenerateConfig.max_retries` "defaults to
+unlimited" (https://inspect.aisi.org.uk/reference/inspect_ai.model.html), and
+the retry loop runs inside one `Model.generate()` call (read in inspect_ai
+0.3.291, `model/_retry.py`). The meter counts one call per `generate`, so a
+retried attempt that the vendor billed would not be counted. `InspectProvider`
+therefore always sends `max_retries=0` in the generate config, refuses a
+request that asks for more, and builds `anthropic/` and `openai/` clients with
+the SDK's own `max_retries=0`. A failed call surfaces as one error and is
+charged its upper bound like any other unmetered call.
+
+Not covered: other providers' SDK-level retries (only the two prefixes above
+are handled), and a live `inspect ctl config` override of `max_retries`.
+
 ## What counts as hidden text
 
 `target/extract.py` treats a run as hidden when `w:vanish` is on or its
