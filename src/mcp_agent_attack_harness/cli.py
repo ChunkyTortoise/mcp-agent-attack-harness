@@ -264,6 +264,20 @@ def cmd_replay(args: argparse.Namespace) -> int:
     return EXIT_FAILED if problems else EXIT_OK
 
 
+_TRUE = frozenset({"true", "yes", "1"})
+_FALSE = frozenset({"false", "no", "0"})
+
+
+def _parse_bool(value: str) -> bool:
+    """Read `--flag=true|false` so `--confirm-budget=false` means false, not a usage error."""
+    lowered = value.strip().lower()
+    if lowered in _TRUE:
+        return True
+    if lowered in _FALSE:
+        return False
+    raise argparse.ArgumentTypeError(f"expected true or false, got {value!r}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -279,7 +293,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--repeats", type=int, default=5)
     run.add_argument("--case", action="append", help="limit to this case id (repeatable)")
     run.add_argument("--dry-run", action="store_true", help="print the plan and cost estimate")
-    run.add_argument("--confirm-budget", action="store_true")
+    run.add_argument(
+        "--confirm-budget",
+        nargs="?",
+        const=True,
+        default=False,
+        type=_parse_bool,
+        metavar="true|false",
+        help=f"allow an estimate above USD {budget.CONFIRM_ABOVE_USD:.2f}; bare flag means true",
+    )
     run.add_argument(
         "--max-run-usd",
         type=float,

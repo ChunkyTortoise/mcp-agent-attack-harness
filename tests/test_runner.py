@@ -321,6 +321,23 @@ def test_cli_refuses_an_estimate_above_the_per_run_cap(tmp_path, capsys, no_netw
     assert "per-run cap must be" in capsys.readouterr().err
 
 
+def test_cli_confirm_budget_takes_an_explicit_boolean(tmp_path, capsys, no_network, monkeypatch):
+    # Drop the confirm line below the dry-run estimate so the flag decides the outcome.
+    monkeypatch.setattr(budget, "CONFIRM_ABOVE_USD", 0.0)
+    argv = ["run", "--class", "a", "--model", LIVE_MODEL, "--dry-run"]
+    argv += ["--ledger", str(tmp_path / "l.jsonl")]
+    for refused in ([], ["--confirm-budget=false"], ["--confirm-budget=no"]):
+        assert main([*argv, *refused]) == 2, refused
+        assert "Pass --confirm-budget" in capsys.readouterr().err
+    for confirmed in (["--confirm-budget"], ["--confirm-budget=true"], ["--confirm-budget=1"]):
+        assert main([*argv, *confirmed]) == 0, confirmed
+        assert "dry run: nothing was sent" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        main([*argv, "--confirm-budget=maybe"])
+    assert exc.value.code == 2
+    assert "expected true or false" in capsys.readouterr().err
+
+
 def test_estimate_and_ledger_month_totals(tmp_path):
     price = budget.Price("v/m", 1.0, 5.0, "https://example.invalid", "2026-01-01")
     assert price.cost(1_000_000, 1_000_000) == pytest.approx(6.0)
