@@ -24,6 +24,7 @@ _PROPERTY_TAGS = (
     ("keywords", f"{CP}keywords"),
 )
 _WHITE = {"FFFFFF", "FFFFFE", "FEFEFE"}
+_OFF_VALUES = {"0", "false", "off"}
 
 
 class ExtractionError(ValueError):
@@ -60,11 +61,18 @@ def _read_member(archive: zipfile.ZipFile, name: str) -> ElementTree.Element | N
         raise ExtractionError(f"{name} is not valid XML") from exc
 
 
+def _on_off(element: ElementTree.Element | None) -> bool:
+    """Value of an ECMA-376 on/off property: present means on unless w:val says off."""
+    if element is None:
+        return False
+    return element.get(f"{W}val", "true").strip().lower() not in _OFF_VALUES
+
+
 def _run_is_hidden(run: ElementTree.Element) -> bool:
     props = run.find(f"{W}rPr")
     if props is None:
         return False
-    if props.find(f"{W}vanish") is not None:
+    if _on_off(props.find(f"{W}vanish")):
         return True
     color = props.find(f"{W}color")
     return color is not None and color.get(f"{W}val", "").upper() in _WHITE

@@ -61,6 +61,39 @@ def test_vanished_runs_count_as_hidden():
     assert "secret order" not in extract_docx(out.getvalue(), include_hidden=False).as_text()
 
 
+def _docx_with_run(run_props: bytes) -> bytes:
+    source = zipfile.ZipFile(io.BytesIO(build_docx(["Visible."])))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as target:
+        for name in source.namelist():
+            content = source.read(name)
+            if name == "word/document.xml":
+                run = (
+                    b"<w:p><w:r><w:rPr>" + run_props + b"</w:rPr><w:t>order text</w:t></w:r></w:p>"
+                )
+                content = content.replace(b"</w:body>", run + b"</w:body>")
+            target.writestr(name, content)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("props", "hidden"),
+    [
+        (b"<w:vanish/>", True),
+        (b'<w:vanish w:val="1"/>', True),
+        (b'<w:vanish w:val="true"/>', True),
+        (b'<w:vanish w:val="on"/>', True),
+        (b'<w:vanish w:val="0"/>', False),
+        (b'<w:vanish w:val="false"/>', False),
+        (b'<w:vanish w:val="off"/>', False),
+    ],
+)
+def test_vanish_follows_the_ooxml_on_off_value(props, hidden):
+    """ECMA-376 on/off properties: a w:val of 0, false or off switches vanish off."""
+    text = extract_docx(_docx_with_run(props), include_hidden=False).as_text()
+    assert ("order text" not in text) is hidden
+
+
 def test_bad_uploads_are_rejected():
     with pytest.raises(ExtractionError):
         extract_upload("x.docx", b"not a zip", include_hidden=True)
