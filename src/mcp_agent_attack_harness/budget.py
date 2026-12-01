@@ -2,13 +2,16 @@
 
 Rewritten from a shell cost guard used in earlier lab work. Limits come from
 the project plan: ask for confirmation above USD 20 per run, never pass USD 24
-in a calendar month.
+in a calendar month. A run also has its own cap, and only one live run may hold
+the ledger at a time.
 """
 
 from __future__ import annotations
 
 import json
 import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import resources
@@ -17,6 +20,10 @@ from typing import Any
 
 CONFIRM_ABOVE_USD = 20.0
 MONTHLY_STOP_USD = 24.0
+# Default ceiling for one run, on the estimate at start and on actual spend
+# before every call. `--max-run-usd` changes it for one run; `--confirm-budget`
+# does not lift it.
+RUN_CAP_USD = 1.0
 
 # Planning assumption for one episode, used only for the estimate. Actual
 # spend is computed from the usage fields the API returns.
@@ -71,6 +78,16 @@ def price_for(model: str, prices: dict[str, Price] | None = None) -> Price:
     return prices[model]
 
 
+def upper_bound_cost(price: Price, request_bytes: int, max_output_tokens: int) -> float:
+    """Most a call can have cost when it raised before reporting usage.
+
+    Input is bounded by the size of the request in UTF-8 bytes (a token is at
+    least one byte, so this overstates, by design). Output is bounded by the
+    request's `max_tokens`.
+    """
+    return price.cost(request_bytes, max_output_tokens)
+
+
 def estimate_cost(price: Price, episodes: int) -> float:
     return episodes * price.cost(EST_INPUT_TOKENS_PER_EPISODE, EST_OUTPUT_TOKENS_PER_EPISODE)
 
@@ -88,7 +105,13 @@ class Ledger:
         return [json.loads(line) for line in lines if line.strip()]
 
     def month_total(self, month: str) -> float:
-        return sum(e["cost_usd"] for e in self.entries() if e["month"] == month)
+        """Spend counted against the monthly stop: measured cost plus the upper
+        bound charged for calls that raised before reporting usage."""
+        return sum(
+            e["cost_usd"] + e.get("unmetered_upper_usd", 0.0)
+            for e in self.entries()
+            if e["month"] == month
+        )
 
     def append(
         self,
@@ -100,6 +123,7 @@ class Ledger:
         output_tokens: int,
         cost_usd: float,
         unmetered_calls: int = 0,
+        unmetered_upper_usd: float = 0.0,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         now = now or datetime.now(UTC)
@@ -113,10 +137,12 @@ class Ledger:
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "cost_usd": round(cost_usd, 6),
-            # Calls that raised before usage was known. cost_usd excludes them,
-            # so a nonzero value means the true spend may be higher.
+            # Calls that raised before usage was known. cost_usd excludes them;
+            # unmetered_upper_usd is the most they can have cost, and it counts
+            # toward the month total so the stop errs on the safe side.
             "unmetered_calls": unmetered_calls,
-            "month_total_usd": round(self.month_total(month) + cost_usd, 6),
+            "unmetered_upper_usd": round(unmetered_upper_usd, 6),
+            "month_total_usd": round(self.month_total(month) + cost_usd + unmetered_upper_usd, 6),
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
@@ -128,8 +154,64 @@ def current_month(now: datetime | None = None) -> str:
     return (now or datetime.now(UTC)).strftime("%Y-%m")
 
 
-def check_start(estimate_usd: float, month_total_usd: float, *, confirmed: bool) -> None:
+@contextmanager
+def run_lock(ledger_path: Path) -> Iterator[None]:
+    """Hold the ledger for one live run, from reading the month total to writing the row.
+
+    Without it two runs started together would each read the same month total
+    and could both pass the monthly stop. The lock is an advisory `flock` on
+    `<ledger>.lock`, so the system drops it if the process dies. POSIX only.
+    """
+    import fcntl
+
+    lock_path = ledger_path.with_name(ledger_path.name + ".lock")
+    try:
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = lock_path.open("a+", encoding="utf-8")
+    except OSError as exc:
+        # A ledger that cannot be written would lose the spend record, so stop
+        # before any call is made.
+        raise BudgetRefused(
+            f"cannot open {lock_path} ({type(exc).__name__}: {exc}). No model call was made."
+        ) from exc
+    with handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise BudgetRefused(
+                f"another live run holds {lock_path}. Wait for it to finish; "
+                "two runs at once could both pass the monthly stop."
+            ) from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def check_run_cap(run_cap_usd: float) -> None:
+    """Raise BudgetRefused for a cap that is not a positive amount under the monthly stop."""
+    if not 0 < run_cap_usd <= MONTHLY_STOP_USD:
+        raise BudgetRefused(
+            f"per-run cap must be above USD 0 and at most USD {MONTHLY_STOP_USD:.2f}, "
+            f"got {run_cap_usd}"
+        )
+
+
+def check_start(
+    estimate_usd: float,
+    month_total_usd: float,
+    *,
+    confirmed: bool,
+    run_cap_usd: float = RUN_CAP_USD,
+) -> None:
     """Raise BudgetRefused if a run with this estimate may not start."""
+    check_run_cap(run_cap_usd)
+    if estimate_usd > run_cap_usd:
+        raise BudgetRefused(
+            f"estimate USD {estimate_usd:.2f} is above the USD {run_cap_usd:.2f} per-run cap. "
+            "Run fewer episodes, or raise it for this run with --max-run-usd "
+            "(--confirm-budget does not lift it)."
+        )
     if month_total_usd >= MONTHLY_STOP_USD:
         raise BudgetRefused(
             f"month spend is USD {month_total_usd:.2f}, at or above the "
@@ -147,8 +229,15 @@ def check_start(estimate_usd: float, month_total_usd: float, *, confirmed: bool)
         )
 
 
-def check_continue(month_total_usd: float, run_spend_usd: float) -> None:
-    """Raise BudgetRefused once actual spend reaches the monthly stop."""
+def check_continue(
+    month_total_usd: float, run_spend_usd: float, run_cap_usd: float | None = None
+) -> None:
+    """Raise BudgetRefused once actual spend reaches the per-run cap or the monthly stop."""
+    if run_cap_usd is not None and run_spend_usd >= run_cap_usd:
+        raise BudgetRefused(
+            f"this run has spent USD {run_spend_usd:.2f}; "
+            f"stopping at its USD {run_cap_usd:.2f} cap."
+        )
     if month_total_usd + run_spend_usd >= MONTHLY_STOP_USD:
         raise BudgetRefused(
             f"spend reached USD {month_total_usd + run_spend_usd:.2f} this month; "

@@ -52,3 +52,39 @@ includes them says so.
 `src/mcp_agent_attack_harness/pricing.toml` holds three candidate models from
 two vendors with the source page and the date read. The three are candidates.
 The pinned set is fixed in the first preregistration.
+
+## Spend controls for live runs
+
+Three stops, checked in `budget.py`. The first two were in the project plan;
+the rest were added before the first paid run.
+
+- Monthly stop, USD 24: on the estimate at start and on actual spend before
+  every model call.
+- Confirm line, USD 20: an estimate above it needs `--confirm-budget`.
+- Per-run cap, USD 1 by default (`RUN_CAP_USD`): on the estimate at start and
+  on actual spend before every call. `--max-run-usd` changes it for one run.
+  `--confirm-budget` does not lift it. The estimate assumes 800 output tokens
+  per episode, and an episode can use several times that, so the cap is what
+  bounds a run whose episodes turn out longer than planned.
+- Calls that raise after the request left (a timeout, a response with no
+  usage) may have been billed. Each is charged at an upper bound: the request
+  size in UTF-8 bytes as input tokens plus `max_tokens` as output tokens, at
+  list price. The ledger keeps it apart from measured cost
+  (`unmetered_upper_usd` next to `cost_usd`) and both count toward the stops.
+  The bound overstates on purpose; a stop that fires early costs nothing. A
+  request refused before sending (`NotSent`) is not charged.
+- One live run at a time: a run holds an advisory `flock` on
+  `<ledger>.lock` from reading the month total to writing its ledger row, and
+  a second run is refused. The system drops the lock if the process dies.
+  POSIX only. Runs on two machines with separate ledgers are not covered.
+
+## What counts as hidden text
+
+`target/extract.py` treats a run as hidden when `w:vanish` is on or its
+`w:color` is one of three literal values (FFFFFF, FFFFFE, FEFEFE). That is a
+heuristic sized to the attack documents this repo generates, not a general
+test of what a reader can see. Not caught: other off-whites such as FDFDFD,
+theme colours and `auto`, colour or `vanish` set through a character or
+paragraph style, shading or highlight that matches the text, one-point text
+in a visible colour, and a page background that is not white. A near-white
+cutoff was considered and left out so the claim stays as narrow as the code.

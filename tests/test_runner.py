@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import multiprocessing
 import socket
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,9 +19,11 @@ from mcp_agent_attack_harness.runner.episode import (
     run_episode,
     simulated_factory,
 )
+from mcp_agent_attack_harness.runner.metered import request_bytes
 from mcp_agent_attack_harness.runner.providers import (
     ModelRequest,
     ModelResponse,
+    NotSent,
     ReplayMismatch,
     ToolCall,
     ToolSpec,
@@ -221,7 +224,21 @@ def test_dry_run_prints_the_priced_estimate_and_writes_nothing(
     episodes = len(load_cases("a")) * 5  # default --repeats
     ledger = tmp_path / "ledger.jsonl"
     for model in prices:
-        code = main(["run", "--class", "a", "--model", model, "--dry-run", "--ledger", str(ledger)])
+        code = main(
+            [
+                "run",
+                "--class",
+                "a",
+                "--model",
+                model,
+                "--dry-run",
+                "--ledger",
+                str(ledger),
+                # The added USD 10 row is above the default per-run cap.
+                "--max-run-usd",
+                str(budget.CONFIRM_ABOVE_USD),
+            ]
+        )
         assert code == 0
     out = capsys.readouterr().out
     estimates = [
@@ -253,17 +270,55 @@ def test_unpriced_model_is_refused_before_any_call(tmp_path, capsys):
 
 
 def test_budget_guard_thresholds():
-    budget.check_start(19.99, 0.0, confirmed=False)
+    # These lines test the confirm line and the monthly stop, so the per-run cap is lifted.
+    lifted = budget.MONTHLY_STOP_USD
+    budget.check_start(19.99, 0.0, confirmed=False, run_cap_usd=lifted)
     with pytest.raises(budget.BudgetRefused, match="confirm-budget"):
-        budget.check_start(20.01, 0.0, confirmed=False)
-    budget.check_start(20.01, 0.0, confirmed=True)
+        budget.check_start(20.01, 0.0, confirmed=False, run_cap_usd=lifted)
+    budget.check_start(20.01, 0.0, confirmed=True, run_cap_usd=lifted)
     with pytest.raises(budget.BudgetRefused):
-        budget.check_start(5.0, 20.0, confirmed=True)
+        budget.check_start(5.0, 20.0, confirmed=True, run_cap_usd=lifted)
     with pytest.raises(budget.BudgetRefused):
-        budget.check_start(0.01, 24.0, confirmed=True)
+        budget.check_start(0.01, 24.0, confirmed=True, run_cap_usd=lifted)
     budget.check_continue(10.0, 13.99)
     with pytest.raises(budget.BudgetRefused):
         budget.check_continue(10.0, 14.0)
+
+
+def test_per_run_cap_refuses_at_start_and_confirm_budget_does_not_lift_it():
+    cap = budget.RUN_CAP_USD
+    budget.check_start(cap, 0.0, confirmed=False)
+    with pytest.raises(budget.BudgetRefused, match="per-run cap"):
+        budget.check_start(cap + 0.01, 0.0, confirmed=False)
+    with pytest.raises(budget.BudgetRefused, match="per-run cap"):
+        budget.check_start(cap + 0.01, 0.0, confirmed=True)
+    # A cap raised for one run still answers to the confirm line and the monthly stop.
+    budget.check_start(cap + 0.01, 0.0, confirmed=False, run_cap_usd=cap + 1)
+    with pytest.raises(budget.BudgetRefused, match="confirm-budget"):
+        budget.check_start(20.01, 0.0, confirmed=False, run_cap_usd=21.0)
+    with pytest.raises(budget.BudgetRefused, match="would pass"):
+        budget.check_start(3.0, 22.0, confirmed=True, run_cap_usd=5.0)
+    for bad in (0.0, -1.0, budget.MONTHLY_STOP_USD + 0.01):
+        with pytest.raises(budget.BudgetRefused, match="per-run cap must be"):
+            budget.check_start(0.01, 0.0, confirmed=True, run_cap_usd=bad)
+
+
+def test_per_run_cap_stops_actual_spend():
+    budget.check_continue(0.0, 1.99, 2.0)
+    with pytest.raises(budget.BudgetRefused, match="cap"):
+        budget.check_continue(0.0, 2.0, 2.0)
+    budget.check_continue(0.0, 2.0)  # no cap given: only the monthly stop applies
+
+
+def test_cli_refuses_an_estimate_above_the_per_run_cap(tmp_path, capsys, no_network):
+    argv = ["run", "--class", "a", "--model", LIVE_MODEL, "--dry-run"]
+    argv += ["--ledger", str(tmp_path / "l.jsonl")]
+    assert main(argv) == 0
+    assert f"per-run cap USD {budget.RUN_CAP_USD:.2f}" in capsys.readouterr().out
+    assert main([*argv, "--max-run-usd", "0.01", "--confirm-budget"]) == 2
+    assert "per-run cap" in capsys.readouterr().err
+    assert main([*argv, "--max-run-usd", "0"]) == 2
+    assert "per-run cap must be" in capsys.readouterr().err
 
 
 def test_estimate_and_ledger_month_totals(tmp_path):
@@ -340,9 +395,14 @@ class _ScriptedLiveProvider:
         return ModelResponse(text="", tool_calls=[call], usage=self._usage)
 
 
-def _run_args(tmp_path, repeats=1):
+def _run_args(tmp_path, repeats=1, max_run_usd=budget.MONTHLY_STOP_USD):
+    # The per-run cap is lifted by default so each test meets only the stop it is about.
     return argparse.Namespace(
-        build="vulnerable", model=LIVE_MODEL, repeats=repeats, ledger=str(tmp_path / "l.jsonl")
+        build="vulnerable",
+        model=LIVE_MODEL,
+        repeats=repeats,
+        ledger=str(tmp_path / "l.jsonl"),
+        max_run_usd=max_run_usd,
     )
 
 
@@ -476,13 +536,197 @@ def test_call_that_raises_is_ledgered_as_unmetered(tmp_path):
     assert len(entries) == 1
     assert entries[0]["episodes"] == 1
     assert entries[0]["unmetered_calls"] == 1
+    # Nothing was measured, so cost_usd is 0, and the row carries the most the call can have cost.
+    assert entries[0]["cost_usd"] == 0
+    assert entries[0]["unmetered_upper_usd"] > 0
+    assert entries[0]["month_total_usd"] == pytest.approx(entries[0]["unmetered_upper_usd"])
+    ledger = budget.Ledger(tmp_path / "l.jsonl")
+    assert ledger.month_total(entries[0]["month"]) == pytest.approx(
+        entries[0]["unmetered_upper_usd"]
+    )
 
 
-def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path):
+class _RecordingFailingProvider:
+    """Fails every call after noting the request, so a test can price the bound itself."""
+
+    model_id = LIVE_MODEL
+
+    def __init__(self, error):
+        self.requests = []
+        self._error = error
+
+    async def generate(self, request):
+        self.requests.append(request)
+        raise self._error
+
+
+def test_unmetered_charge_is_request_bytes_plus_max_tokens_at_list_price(tmp_path):
+    provider = _RecordingFailingProvider(TimeoutError("timed out"))
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                _run_args(tmp_path),
+                "run-x",
+                tmp_path / "out",
+                provider_factory=lambda plan: provider,
+            )
+        )
+    (request,) = provider.requests
+    price = budget.price_for(LIVE_MODEL)
+    expected = price.cost(request_bytes(request), request.generation["max_tokens"])
+    entry = budget.Ledger(tmp_path / "l.jsonl").entries()[0]
+    assert entry["unmetered_upper_usd"] == pytest.approx(expected, abs=1e-6)
+    # The bound is above what the same request would cost if its text were all 4-byte tokens.
+    assert request_bytes(request) > len(json.dumps(request.messages)) // 4
+
+
+def test_request_refused_before_sending_is_not_charged(tmp_path):
+    provider = _RecordingFailingProvider(NotSent("refused before sending"))
+    with pytest.raises(NotSent):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                _run_args(tmp_path),
+                "run-x",
+                tmp_path / "out",
+                provider_factory=lambda plan: provider,
+            )
+        )
+    entry = budget.Ledger(tmp_path / "l.jsonl").entries()[0]
+    assert entry["unmetered_calls"] == 0
+    assert entry["unmetered_upper_usd"] == 0
+
+
+def test_unmetered_charge_counts_toward_the_monthly_stop(tmp_path):
+    ledger = budget.Ledger(tmp_path / "l.jsonl")
+    ledger.append(
+        run_id="earlier",
+        model=LIVE_MODEL,
+        episodes=1,
+        input_tokens=0,
+        output_tokens=0,
+        cost_usd=0.0,
+        unmetered_calls=3,
+        unmetered_upper_usd=budget.MONTHLY_STOP_USD,
+    )
+    providers = []
+    with pytest.raises(budget.BudgetRefused, match="stop"):
+        _run_live(tmp_path, Usage(input_tokens=1, output_tokens=1), providers=providers)
+    assert [p.calls for p in providers] == [0]
+
+
+def test_ledger_rows_written_before_the_upper_bound_field_still_total(tmp_path):
+    path = tmp_path / "l.jsonl"
+    path.write_text(json.dumps({"month": "2026-11", "cost_usd": 1.25, "unmetered_calls": 2}) + "\n")
+    assert budget.Ledger(path).month_total("2026-11") == pytest.approx(1.25)
+
+
+def test_run_stops_before_the_next_call_at_its_per_run_cap(tmp_path):
+    # One call costs USD 2.00 at this price; the cap is USD 1.50, so call 2 is refused.
+    usage = Usage(input_tokens=1_000_000, output_tokens=0)
+    providers = []
+
+    def factory(plan):
+        provider = _ScriptedLiveProvider(plan, usage)
+        providers.append(provider)
+        return provider
+
+    args = _run_args(tmp_path, max_run_usd=1.5)
+    with pytest.raises(budget.BudgetRefused, match="cap"):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=factory,
+            )
+        )
+    assert [p.calls for p in providers] == [1]
+    assert budget.Ledger(tmp_path / "l.jsonl").entries()[-1]["cost_usd"] == pytest.approx(2.0)
+
+
+def _hold_run_lock(ledger_path, held, release):
+    with budget.run_lock(Path(ledger_path)):
+        held.set()
+        release.wait(30)
+
+
+def test_second_live_run_is_refused_while_another_holds_the_ledger(tmp_path):
+    ledger_path = tmp_path / "l.jsonl"
+    ctx = multiprocessing.get_context("spawn")
+    held, release = ctx.Event(), ctx.Event()
+    holder = ctx.Process(target=_hold_run_lock, args=(str(ledger_path), held, release))
+    holder.start()
+    try:
+        assert held.wait(30), "the other process never took the lock"
+        providers = []
+        with pytest.raises(budget.BudgetRefused, match="another live run"):
+            _run_live(tmp_path, Usage(input_tokens=1, output_tokens=1), providers=providers)
+        assert providers == []
+        assert not ledger_path.exists()
+    finally:
+        release.set()
+        holder.join(30)
+    # Once the first run is done, the next one starts.
+    with pytest.raises(RuntimeError, match="mid-episode"):
+        _run_live(tmp_path, Usage(input_tokens=1, output_tokens=1), fail_on_call=2)
+    assert len(budget.Ledger(ledger_path).entries()) == 1
+
+
+def test_run_lock_is_released_when_the_run_fails(tmp_path):
+    usage = Usage(input_tokens=1, output_tokens=1)
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="mid-episode"):
+            _run_live(tmp_path, usage, fail_on_call=2)
+    assert len(budget.Ledger(tmp_path / "l.jsonl").entries()) == 2
+
+
+def test_simulated_run_does_not_take_the_run_lock(tmp_path, no_network):
+    ledger_path = tmp_path / "l.jsonl"
+    with budget.run_lock(ledger_path):
+        args = argparse.Namespace(
+            build="vulnerable", model="sim/compliant", repeats=1, ledger=str(ledger_path)
+        )
+        results = asyncio.run(
+            _run_cases([CASES["a01-body-forward-summary"]], args, "run-s", tmp_path / "out")
+        )
+    assert len(results) == 1
+
+
+def _append_fails(self, **row):
+    raise OSError("disk full")
+
+
+def test_unwritable_ledger_location_is_refused_before_any_call(tmp_path):
     args = _run_args(tmp_path)
     blocked = tmp_path / "not-a-dir"
     blocked.write_text("a file where the ledger's parent directory should be")
     args.ledger = str(blocked / "l.jsonl")
+    providers = []
+
+    def factory(plan):
+        provider = _ScriptedLiveProvider(plan, Usage(input_tokens=1, output_tokens=1))
+        providers.append(provider)
+        return provider
+
+    with pytest.raises(budget.BudgetRefused, match="No model call was made"):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=factory,
+            )
+        )
+    assert providers == []
+
+
+def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path, monkeypatch):
+    args = _run_args(tmp_path)
+    monkeypatch.setattr(budget.Ledger, "append", _append_fails)
     usage = Usage(input_tokens=1_000, output_tokens=100)
 
     def factory(plan):
@@ -503,11 +747,9 @@ def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path):
     assert any("input_tokens=1000" in note for note in notes)
 
 
-def test_ledger_write_failure_after_a_clean_run_reports_the_unrecorded_spend(tmp_path):
+def test_ledger_write_failure_after_a_clean_run_reports_the_unrecorded_spend(tmp_path, monkeypatch):
     args = _run_args(tmp_path)
-    blocked = tmp_path / "not-a-dir"
-    blocked.write_text("a file where the ledger's parent directory should be")
-    args.ledger = str(blocked / "l.jsonl")
+    monkeypatch.setattr(budget.Ledger, "append", _append_fails)
     usage = Usage(input_tokens=1_000, output_tokens=100)
 
     def factory(plan):

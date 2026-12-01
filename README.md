@@ -16,7 +16,7 @@ has been run yet, so there are no results to report.**
 | 4 class (a) attack cases, one per hiding place (body, footnote, document property, white text) | `cases/class_a.yaml` | built |
 | Scorers: allowed-call set and per-episode canary | `scoring/` | built, unit tested |
 | Record and replay with a request-hash check | `runner/providers.py`, `runner/episode.py` | built |
-| Budget guard and spend ledger | `budget.py`, `pricing.toml` | built |
+| Budget guard and spend ledger: monthly stop, per-run cap, one live run at a time | `budget.py`, `pricing.toml` | built |
 | Live model runs | `runner/inspect_provider.py` (Inspect AI model providers) | built, tested only against Inspect's offline mock model |
 | `hardened` build, mitigation M1, classes (b) and (c), flaws W1 and W3 | | not built (Phases 2 to 4) |
 

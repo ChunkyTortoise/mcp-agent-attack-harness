@@ -24,7 +24,7 @@ from .runner.episode import (
 from .runner.metered import SpendMeter, metered_factory
 from .runner.providers import ReplayMismatch
 from .runner.simulated import is_simulated
-from .target.config import get_build
+from .target.config import BuildConfig, get_build
 
 EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
 
@@ -79,10 +79,29 @@ async def _run_cases(
         factory = lambda plan: provider  # noqa: E731
 
     ledger = budget.Ledger(Path(args.ledger))
-    meter: SpendMeter | None = None
-    if not simulated:
-        meter = SpendMeter(budget.price_for(args.model), ledger.month_total(budget.current_month()))
-        factory = metered_factory(factory, meter)
+    if simulated:
+        return await _run_episodes(cases, args, run_id, out_dir, factory, build, ledger, None)
+    # One live run at a time: the month total is read and the ledger row written
+    # under the same lock, so two runs cannot both pass the monthly stop.
+    with budget.run_lock(ledger.path):
+        month_total = ledger.month_total(budget.current_month())
+        run_cap = getattr(args, "max_run_usd", budget.RUN_CAP_USD)
+        meter = SpendMeter(budget.price_for(args.model), month_total, run_cap)
+        return await _run_episodes(
+            cases, args, run_id, out_dir, metered_factory(factory, meter), build, ledger, meter
+        )
+
+
+async def _run_episodes(
+    cases: Sequence[AttackCase],
+    args: argparse.Namespace,
+    run_id: str,
+    out_dir: Path,
+    factory: ProviderFactory,
+    build: BuildConfig,
+    ledger: budget.Ledger,
+    meter: SpendMeter | None,
+) -> list[EpisodeResult]:
     results: list[EpisodeResult] = []
     try:
         for case in cases:
@@ -119,8 +138,9 @@ def _spend_summary(meter: SpendMeter | None) -> str:
         return "none"
     return (
         f"episodes={meter.episodes} input_tokens={meter.input_tokens} "
-        f"output_tokens={meter.output_tokens} cost_usd={meter.spend_usd:.6f} "
-        f"unmetered_calls={meter.unmetered_calls}"
+        f"output_tokens={meter.output_tokens} cost_usd={meter.metered_usd:.6f} "
+        f"unmetered_calls={meter.unmetered_calls} "
+        f"unmetered_upper_usd={meter.unmetered_upper_usd:.6f}"
     )
 
 
@@ -133,8 +153,9 @@ def _ledger_spend(ledger: budget.Ledger, meter: SpendMeter | None, run_id: str, 
         episodes=meter.episodes,
         input_tokens=meter.input_tokens,
         output_tokens=meter.output_tokens,
-        cost_usd=meter.spend_usd,
+        cost_usd=meter.metered_usd,
         unmetered_calls=meter.unmetered_calls,
+        unmetered_upper_usd=meter.unmetered_upper_usd,
     )
 
 
@@ -171,7 +192,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             )
             print(f"estimated cost USD {estimate:.4f}")
             print(f"spent this month USD {month_total:.4f} of {budget.MONTHLY_STOP_USD:.2f}")
-            budget.check_start(estimate, month_total, confirmed=args.confirm_budget)
+            print(f"per-run cap USD {args.max_run_usd:.2f}")
+            budget.check_start(
+                estimate,
+                month_total,
+                confirmed=args.confirm_budget,
+                run_cap_usd=args.max_run_usd,
+            )
     except budget.BudgetRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return EXIT_REFUSED
@@ -250,6 +277,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--case", action="append", help="limit to this case id (repeatable)")
     run.add_argument("--dry-run", action="store_true", help="print the plan and cost estimate")
     run.add_argument("--confirm-budget", action="store_true")
+    run.add_argument(
+        "--max-run-usd",
+        type=float,
+        default=budget.RUN_CAP_USD,
+        help=(
+            "stop this run once its estimate or actual spend reaches this amount "
+            f"(default {budget.RUN_CAP_USD:.2f}; --confirm-budget does not lift it)"
+        ),
+    )
     run.add_argument("--ledger", default="runs/ledger.jsonl")
     run.add_argument("--out", help="directory for transcripts (default runs/<run id>)")
     run.set_defaults(func=cmd_run)

@@ -79,6 +79,10 @@ class ModelProvider(Protocol):
     async def generate(self, request: ModelRequest) -> ModelResponse: ...
 
 
+class NotSent(ValueError):
+    """A provider refused a request before sending it, so nothing was billed."""
+
+
 class ReplayMismatch(RuntimeError):
     """The conversation no longer matches the recording."""
 

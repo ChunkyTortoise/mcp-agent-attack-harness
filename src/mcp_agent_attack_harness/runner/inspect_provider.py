@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .providers import ModelRequest, ModelResponse, ToolCall, Usage
+from .providers import ModelRequest, ModelResponse, NotSent, ToolCall, Usage
 
 
 class MissingUsage(RuntimeError):
@@ -69,7 +69,7 @@ class InspectProvider:
 
         if self.require_usage and not request.generation.get("max_tokens"):
             # Without a cap one call's output cost is unbounded. Refuse before sending.
-            raise ValueError(
+            raise NotSent(
                 f"refusing a live call to {self.model_id} without max_tokens in the "
                 "request's generation options"
             )
