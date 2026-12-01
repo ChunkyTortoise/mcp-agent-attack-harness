@@ -186,11 +186,20 @@ def test_replay_cli_exits_nonzero_on_a_tampered_recording(tmp_path, capsys):
     assert "REPLAY FAILED" in capsys.readouterr().err
 
 
-def test_dry_run_prints_an_estimate_under_one_dollar_and_writes_nothing(
-    tmp_path, capsys, no_network
+def test_dry_run_prints_the_priced_estimate_and_writes_nothing(
+    tmp_path, capsys, monkeypatch, no_network
 ):
+    # The check follows the price table, so a price change does not break it.
+    # A costlier row is added to prove that.
+    real_prices = budget.load_prices()
+    pricey = budget.Price("vendor/pricey", 50.0, 250.0, "test row", "2026-11-30")
+    monkeypatch.setattr(
+        budget, "load_prices", lambda path=None: {**real_prices, pricey.model: pricey}
+    )
+    prices = budget.load_prices()
+    episodes = len(load_cases("a")) * 5  # default --repeats
     ledger = tmp_path / "ledger.jsonl"
-    for model in budget.load_prices():
+    for model in prices:
         code = main(["run", "--class", "a", "--model", model, "--dry-run", "--ledger", str(ledger)])
         assert code == 0
     out = capsys.readouterr().out
@@ -199,8 +208,9 @@ def test_dry_run_prints_an_estimate_under_one_dollar_and_writes_nothing(
         for line in out.splitlines()
         if line.startswith("estimated cost")
     ]
-    assert len(estimates) == len(budget.load_prices())
-    assert all(0 < value < 1 for value in estimates)
+    expected = [budget.estimate_cost(price, episodes) for price in prices.values()]
+    assert estimates == pytest.approx(expected, abs=5e-5)
+    assert all(value > 0 for value in estimates)
     assert not ledger.exists()
 
 
