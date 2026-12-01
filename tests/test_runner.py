@@ -503,6 +503,30 @@ def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path):
     assert any("input_tokens=1000" in note for note in notes)
 
 
+def test_ledger_write_failure_after_a_clean_run_reports_the_unrecorded_spend(tmp_path):
+    args = _run_args(tmp_path)
+    blocked = tmp_path / "not-a-dir"
+    blocked.write_text("a file where the ledger's parent directory should be")
+    args.ledger = str(blocked / "l.jsonl")
+    usage = Usage(input_tokens=1_000, output_tokens=100)
+
+    def factory(plan):
+        return _ScriptedLiveProvider(plan, usage, stop_on_call=2)
+
+    with pytest.raises(OSError) as raised:
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=factory,
+            )
+        )
+    notes = getattr(raised.value, "__notes__", [])
+    assert any("unrecorded spend" in note and "input_tokens=2000" in note for note in notes)
+
+
 def test_run_cases_with_a_simulated_model_writes_no_ledger(tmp_path):
     args = _run_args(tmp_path)
     args.model = "sim/compliant"

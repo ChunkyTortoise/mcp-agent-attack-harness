@@ -67,6 +67,13 @@ class InspectProvider:
         from inspect_ai.model import GenerateConfig
         from inspect_ai.tool import ToolInfo
 
+        if self.require_usage and not request.generation.get("max_tokens"):
+            # Without a cap one call's output cost is unbounded. Refuse before sending.
+            raise ValueError(
+                f"refusing a live call to {self.model_id} without max_tokens in the "
+                "request's generation options"
+            )
+
         tools = [
             ToolInfo.model_validate(
                 {"name": t.name, "description": t.description, "parameters": t.input_schema}

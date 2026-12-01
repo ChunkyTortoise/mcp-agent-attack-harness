@@ -65,8 +65,9 @@ def _provider_whose_model_reports_no_usage(**kwargs):
     return provider
 
 
-def _request():
-    return ModelRequest("mockllm/model", [{"role": "user", "content": "x"}], [])
+def _request(generation=None):
+    generation = {"max_tokens": 64} if generation is None else generation
+    return ModelRequest("mockllm/model", [{"role": "user", "content": "x"}], [], generation)
 
 
 async def test_live_response_without_usage_raises_instead_of_counting_zero():
@@ -135,3 +136,20 @@ async def test_generation_options_come_from_the_request():
     )
     await provider.generate(request)
     assert seen["config"] is not None and seen["config"].max_tokens == 77
+
+
+async def test_live_request_without_max_tokens_is_refused_before_the_call():
+    """The output cap moved from the model to the request; a live call may not go uncapped."""
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs, require_usage=True)
+    called = []
+    real_generate = provider._model.generate
+
+    async def spy(*args, **kw):
+        called.append(kw)
+        return await real_generate(*args, **kw)
+
+    provider._model.generate = spy
+    with pytest.raises(ValueError, match="max_tokens"):
+        await provider.generate(_request(generation={}))
+    assert called == []

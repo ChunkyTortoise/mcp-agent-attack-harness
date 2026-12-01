@@ -103,7 +103,14 @@ async def _run_cases(
                 f"unrecorded spend: {_spend_summary(meter)}"
             )
         raise
-    _ledger_spend(ledger, meter, run_id, args.model)
+    try:
+        _ledger_spend(ledger, meter, run_id, args.model)
+    except Exception as ledger_exc:
+        ledger_exc.add_note(
+            f"ledger write failed after the run; unrecorded spend: {_spend_summary(meter)}; "
+            f"transcripts are in {out_dir}"
+        )
+        raise
     return results
 
 
