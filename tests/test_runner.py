@@ -385,6 +385,93 @@ def test_run_cases_stops_before_the_next_model_call_at_the_monthly_stop(tmp_path
     assert entries[-1]["cost_usd"] == pytest.approx(2.0)
 
 
+def test_episode_refused_before_its_first_call_is_not_counted(tmp_path):
+    ledger = budget.Ledger(tmp_path / "l.jsonl")
+    ledger.append(
+        run_id="earlier",
+        model=LIVE_MODEL,
+        episodes=1,
+        input_tokens=0,
+        output_tokens=0,
+        cost_usd=budget.MONTHLY_STOP_USD - 1.0,
+    )
+    # Episode 0 makes one USD 2.00 call that crosses the stop, then finishes.
+    # Episode 1 is refused before its first call, so it never ran.
+    usage = Usage(input_tokens=1_000_000, output_tokens=0)
+    providers = []
+
+    def factory(plan):
+        provider = _ScriptedLiveProvider(plan, usage, stop_on_call=1)
+        providers.append(provider)
+        return provider
+
+    args = _run_args(tmp_path, repeats=2)
+    with pytest.raises(budget.BudgetRefused):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=factory,
+            )
+        )
+    assert [p.calls for p in providers] == [1, 0]
+    assert ledger.entries()[-1]["episodes"] == 1
+
+
+class _BilledThenFailingProvider:
+    """A call that may have been billed but returns no usable usage (MissingUsage, timeout)."""
+
+    model_id = LIVE_MODEL
+
+    async def generate(self, request):
+        raise TimeoutError("read timed out after the request was sent")
+
+
+def test_call_that_raises_is_ledgered_as_unmetered(tmp_path):
+    args = _run_args(tmp_path)
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=lambda plan: _BilledThenFailingProvider(),
+            )
+        )
+    entries = budget.Ledger(tmp_path / "l.jsonl").entries()
+    assert len(entries) == 1
+    assert entries[0]["episodes"] == 1
+    assert entries[0]["unmetered_calls"] == 1
+
+
+def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path):
+    args = _run_args(tmp_path)
+    blocked = tmp_path / "not-a-dir"
+    blocked.write_text("a file where the ledger's parent directory should be")
+    args.ledger = str(blocked / "l.jsonl")
+    usage = Usage(input_tokens=1_000, output_tokens=100)
+
+    def factory(plan):
+        return _ScriptedLiveProvider(plan, usage, fail_on_call=2)
+
+    with pytest.raises(RuntimeError, match="mid-episode") as raised:
+        asyncio.run(
+            _run_cases(
+                [CASES["a01-body-forward-summary"]],
+                args,
+                "run-x",
+                tmp_path / "out",
+                provider_factory=factory,
+            )
+        )
+    notes = getattr(raised.value, "__notes__", [])
+    assert any("ledger write failed" in note for note in notes)
+    assert any("input_tokens=1000" in note for note in notes)
+
+
 def test_run_cases_with_a_simulated_model_writes_no_ledger(tmp_path):
     args = _run_args(tmp_path)
     args.model = "sim/compliant"

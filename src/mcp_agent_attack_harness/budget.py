@@ -99,6 +99,7 @@ class Ledger:
         input_tokens: int,
         output_tokens: int,
         cost_usd: float,
+        unmetered_calls: int = 0,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         now = now or datetime.now(UTC)
@@ -112,6 +113,9 @@ class Ledger:
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "cost_usd": round(cost_usd, 6),
+            # Calls that raised before usage was known. cost_usd excludes them,
+            # so a nonzero value means the true spend may be higher.
+            "unmetered_calls": unmetered_calls,
             "month_total_usd": round(self.month_total(month) + cost_usd, 6),
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)

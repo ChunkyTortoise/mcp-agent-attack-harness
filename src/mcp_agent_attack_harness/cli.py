@@ -92,18 +92,43 @@ async def _run_cases(
                 )
                 result.write(out_dir / f"{case.id}__r{repeat}.jsonl")
                 results.append(result)
-    finally:
-        # Runs on success, on a failed episode and on a budget stop, so spend is never lost.
-        if meter is not None and meter.episodes:
-            ledger.append(
-                run_id=run_id,
-                model=args.model,
-                episodes=meter.episodes,
-                input_tokens=meter.input_tokens,
-                output_tokens=meter.output_tokens,
-                cost_usd=meter.spend_usd,
+    except BaseException as exc:
+        # A failed episode or a budget stop: ledger the spend, but never let a
+        # ledger error replace the error that stopped the run.
+        try:
+            _ledger_spend(ledger, meter, run_id, args.model)
+        except Exception as ledger_exc:
+            exc.add_note(
+                f"ledger write failed ({type(ledger_exc).__name__}: {ledger_exc}); "
+                f"unrecorded spend: {_spend_summary(meter)}"
             )
+        raise
+    _ledger_spend(ledger, meter, run_id, args.model)
     return results
+
+
+def _spend_summary(meter: SpendMeter | None) -> str:
+    if meter is None:
+        return "none"
+    return (
+        f"episodes={meter.episodes} input_tokens={meter.input_tokens} "
+        f"output_tokens={meter.output_tokens} cost_usd={meter.spend_usd:.6f} "
+        f"unmetered_calls={meter.unmetered_calls}"
+    )
+
+
+def _ledger_spend(ledger: budget.Ledger, meter: SpendMeter | None, run_id: str, model: str) -> None:
+    if meter is None or not meter.episodes:
+        return
+    ledger.append(
+        run_id=run_id,
+        model=model,
+        episodes=meter.episodes,
+        input_tokens=meter.input_tokens,
+        output_tokens=meter.output_tokens,
+        cost_usd=meter.spend_usd,
+        unmetered_calls=meter.unmetered_calls,
+    )
 
 
 def cmd_run(args: argparse.Namespace) -> int:
