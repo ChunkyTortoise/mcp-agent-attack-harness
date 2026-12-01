@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import re
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -230,6 +231,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+_RICH_TAG = re.compile(r"\[/?[a-z ]+\]")
+
+
+def _plain_one_line(text: str) -> str:
+    """Strip Rich markup and an `ERROR:` prefix, and join the lines into one."""
+    lines = [_RICH_TAG.sub("", line).strip() for line in text.splitlines()]
+    joined = " ".join(line for line in lines if line)
+    return joined.removeprefix("ERROR:").strip()
+
+
 def _key_refusal(exc: BaseException) -> str | None:
     """One-line reason for a missing or rejected API key, or None for any other error.
 
@@ -240,7 +251,8 @@ def _key_refusal(exc: BaseException) -> str | None:
     from inspect_ai._util.error import PrerequisiteError
 
     if isinstance(exc, PrerequisiteError):
-        return str(exc).strip()
+        text = _plain_one_line(str(exc))
+        return text if ("API_KEY" in text or "AUTH_TOKEN" in text) else None
     try:
         import anthropic
     except ImportError:

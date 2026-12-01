@@ -38,6 +38,13 @@ if [[ $has_cap -eq 0 ]]; then
   exit 2
 fi
 
+# Inspect sends ANTHROPIC_AUTH_TOKEN ahead of the API key, so an inherited token
+# would silently replace the key this script supplies.
+if [[ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]]; then
+  echo "live-run: ignoring ANTHROPIC_AUTH_TOKEN from the environment; the API key is used" >&2
+  unset ANTHROPIC_AUTH_TOKEN
+fi
+
 if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
   if ! command -v security >/dev/null 2>&1; then
     echo "live-run: macOS 'security' not found; set ANTHROPIC_API_KEY instead" >&2

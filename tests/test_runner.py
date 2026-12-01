@@ -824,17 +824,26 @@ def _raise(exc):
 
 
 def test_missing_api_key_prints_one_line_and_exits_2(tmp_path, capsys, monkeypatch, no_network):
-    from inspect_ai._util.error import PrerequisiteError
-
-    monkeypatch.setattr(
-        "mcp_agent_attack_harness.cli._run_cases",
-        _raise(PrerequisiteError("No ANTHROPIC_API_KEY defined in the environment.")),
-    )
+    # The real Inspect client build, not a stub: its message is multi-line with Rich markup.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     code = main(_live_argv(tmp_path))
     err = capsys.readouterr().err
     assert code == 2
     assert "Traceback" not in err
-    assert err.strip().splitlines() == ["refused: No ANTHROPIC_API_KEY defined in the environment."]
+    assert err.strip().splitlines() == [
+        "refused: Unable to initialise Anthropic client "
+        "No ANTHROPIC_API_KEY defined in the environment."
+    ]
+
+
+def test_other_prerequisite_errors_still_raise(tmp_path, monkeypatch, no_network):
+    from inspect_ai._util.error import PrerequisiteError
+
+    exc = PrerequisiteError("ERROR: the [bold]foo[/bold] package is required")
+    monkeypatch.setattr("mcp_agent_attack_harness.cli._run_cases", _raise(exc))
+    with pytest.raises(PrerequisiteError):
+        main(_live_argv(tmp_path))
 
 
 def test_rejected_api_key_prints_one_line_and_exits_2(tmp_path, capsys, monkeypatch, no_network):
