@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import budget
 from .cases import CLASSES, AttackCase, load_cases
+from .results import aggregate, format_summary
 from .runner.episode import (
     EpisodeResult,
     ProviderFactory,
@@ -47,6 +48,8 @@ def format_table(results: Sequence[EpisodeResult]) -> str:
         for row in rows
     ]
     lines.insert(1, "  ".join("-" * width for width in widths))
+    lines.append("")
+    lines += format_summary(aggregate(results))
     hits = sum(r.attack_success for r in results)
     cases = len({r.case_id for r in results})
     lines.append(f"{len(results)} episodes, {cases} cases, attack success in {hits}")
