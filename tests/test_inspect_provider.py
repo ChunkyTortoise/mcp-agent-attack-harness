@@ -75,6 +75,23 @@ async def test_live_response_without_usage_raises_instead_of_counting_zero():
         await provider.generate(_request())
 
 
+async def test_live_response_with_zero_input_tokens_raises_instead_of_counting_zero():
+    """A live call always sends a prompt, so 0 input tokens means usage was not reported."""
+    from inspect_ai.model import ModelUsage
+
+    provider = _provider_whose_model_reports_no_usage(require_usage=True)
+    blank_generate = provider._model.generate
+
+    async def generate_with_zero_usage(*args, **kw):
+        output = await blank_generate(*args, **kw)
+        output.usage = ModelUsage(input_tokens=0, output_tokens=0, total_tokens=0)
+        return output
+
+    provider._model.generate = generate_with_zero_usage
+    with pytest.raises(MissingUsage, match="0 input tokens"):
+        await provider.generate(_request())
+
+
 async def test_mock_model_without_usage_still_counts_zero_by_default():
     provider = _provider_whose_model_reports_no_usage()
     response = await provider.generate(_request())
@@ -88,8 +105,15 @@ async def test_response_with_usage_is_counted_when_usage_is_required():
     assert response.usage.input_tokens > 0
 
 
-def test_usage_is_required_by_default_for_non_mock_models():
+def test_usage_is_required_by_default_for_non_mock_models(monkeypatch):
     provider = InspectProvider("mockllm/model")
     assert provider.require_usage is False
     assert usage_required("anthropic/claude-sonnet-5-5")
     assert not usage_required("mockllm/model")
+
+    # Build a provider for a paid model id without contacting it or needing a key.
+    import inspect_ai.model
+
+    monkeypatch.setattr(inspect_ai.model, "get_model", lambda *args, **kwargs: object())
+    live = InspectProvider("anthropic/claude-sonnet-5-5")
+    assert live.require_usage is True

@@ -99,4 +99,11 @@ class InspectProvider:
             else 0,
             output_tokens=usage.output_tokens if usage else 0,
         )
+        if self.require_usage and tokens.input_tokens <= 0:
+            # Every request carries a prompt, so a billed call cannot use 0 input tokens.
+            # A zeroed usage object is a provider that did not report, not a free call.
+            raise MissingUsage(
+                f"{self.model_id} reported 0 input tokens; treating usage as missing "
+                "because spend cannot be tracked without it"
+            )
         return ModelResponse(text=output.message.text or "", tool_calls=calls, usage=tokens)
