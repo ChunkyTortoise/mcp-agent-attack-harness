@@ -219,3 +219,38 @@ def test_paid_provider_with_sdk_retries_requested_is_refused():
     with pytest.raises(RetriesNotAllowed, match="max_retries must be 0"):
         sdk_retry_args("anthropic/claude-sonnet-5-5", {"max_retries": 2})
     assert sdk_retry_args("mockllm/model", {"custom_outputs": []}) == {"custom_outputs": []}
+
+
+def _block_network(monkeypatch):
+    import socket
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("network access attempted while building a client")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_real_anthropic_client_is_built_with_sdk_retries_off(monkeypatch):
+    """The real SDK client, not a stand-in: its own retry count must be 0.
+
+    Building it needs a key but no network, so a dummy key and blocked sockets
+    prove the setting reaches the object that would send the request.
+    """
+    from anthropic import AsyncAnthropic
+
+    _block_network(monkeypatch)
+    for var in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-not-a-real-key")
+
+    provider = InspectProvider("anthropic/claude-haiku-5-5")
+    api = provider._model.api
+    client = getattr(api, "client", None)
+    if client is None:
+        api.initialize()
+        client = api.client
+
+    assert isinstance(client, AsyncAnthropic)
+    assert client.max_retries == 0
