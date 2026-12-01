@@ -208,7 +208,7 @@ def test_paid_provider_clients_are_built_with_sdk_retries_off(monkeypatch):
 
     monkeypatch.setattr(inspect_ai.model, "get_model", fake_get_model)
     InspectProvider("anthropic/claude-sonnet-5-5")
-    InspectProvider("openai/gpt-6-luna", max_retries=0)
+    InspectProvider("openai/gpt-6-luna")
     InspectProvider("mockllm/model")
     assert seen["anthropic/claude-sonnet-5-5"] == {"max_retries": 0}
     assert seen["openai/gpt-6-luna"] == {"max_retries": 0}
