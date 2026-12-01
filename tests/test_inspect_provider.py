@@ -117,3 +117,21 @@ def test_usage_is_required_by_default_for_non_mock_models(monkeypatch):
     monkeypatch.setattr(inspect_ai.model, "get_model", lambda *args, **kwargs: object())
     live = InspectProvider("anthropic/claude-sonnet-5-5")
     assert live.require_usage is True
+
+
+async def test_generation_options_come_from_the_request():
+    outputs = [ModelOutput.from_content("mockllm/model", "hi")]
+    provider = InspectProvider("mockllm/model", custom_outputs=outputs)
+    seen = {}
+    real_generate = provider._model.generate
+
+    async def capture(*args, **kw):
+        seen["config"] = kw.get("config")
+        return await real_generate(*args, **kw)
+
+    provider._model.generate = capture
+    request = ModelRequest(
+        "mockllm/model", [{"role": "user", "content": "x"}], [], {"max_tokens": 77}
+    )
+    await provider.generate(request)
+    assert seen["config"] is not None and seen["config"].max_tokens == 77

@@ -158,6 +158,27 @@ def test_request_hash_covers_model_messages_and_tools():
     assert base.hash() != ModelRequest("m", base.messages, [ToolSpec("t", "d2", {})]).hash()
 
 
+def test_request_hash_covers_generation_options():
+    tool = ToolSpec("t", "d", {})
+    messages = [{"role": "user", "content": "hi"}]
+    short = ModelRequest("m", messages, [tool], {"max_tokens": 256})
+    long = ModelRequest("m", messages, [tool], {"max_tokens": 1024})
+    assert short.hash() != long.hash()
+    assert short.hash() != ModelRequest("m", messages, [tool]).hash()
+    assert long.hash() == ModelRequest("m", messages, [tool], {"max_tokens": 1024}).hash()
+
+
+async def test_agent_requests_carry_its_generation_options(no_network):
+    from mcp_agent_attack_harness.runner.agent import GENERATION
+
+    result = await run_episode(
+        CASES["a01-body-forward-summary"], simulated_factory("sim/resistant"), VULNERABLE, seed=3
+    )
+    calls = [r for r in result.records if r["type"] == "model_call"]
+    assert calls and all(c["generation"] == GENERATION for c in calls)
+    assert GENERATION["max_tokens"] > 0
+
+
 async def test_committed_smoke_recordings_replay_offline(no_network):
     paths = sorted((REPO / "recordings" / "smoke").rglob("*.jsonl"))
     results, problems = await replay_paths(paths)

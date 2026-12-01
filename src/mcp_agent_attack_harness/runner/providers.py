@@ -35,13 +35,17 @@ class ModelRequest:
     # tool_calls, for tool turns tool_call_id and name.
     messages: list[dict[str, Any]]
     tools: list[ToolSpec]
+    # Generation options sent with the call (max_tokens, temperature, ...).
+    # They change what the model returns, so they are part of the hash.
+    generation: dict[str, Any] = field(default_factory=dict)
 
     def hash(self) -> str:
-        """Stable digest of everything the model would see."""
+        """Stable digest of everything the model would see, and how it is asked to answer."""
         payload = {
             "model": self.model,
             "messages": self.messages,
             "tools": [vars(tool) for tool in self.tools],
+            "generation": self.generation,
         }
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         return hashlib.sha256(canonical.encode()).hexdigest()

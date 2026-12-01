@@ -10,8 +10,6 @@ from typing import Any
 
 from .providers import ModelRequest, ModelResponse, ToolCall, Usage
 
-MAX_OUTPUT_TOKENS = 1024
-
 
 class MissingUsage(RuntimeError):
     """A live model response carried no token usage, so its cost cannot be known."""
@@ -59,15 +57,14 @@ class InspectProvider:
     def __init__(
         self, model_id: str, *, require_usage: bool | None = None, **model_args: Any
     ) -> None:
-        from inspect_ai.model import GenerateConfig, get_model
+        from inspect_ai.model import get_model
 
         self.model_id = model_id
         self.require_usage = usage_required(model_id) if require_usage is None else require_usage
-        self._model = get_model(
-            model_id, config=GenerateConfig(max_tokens=MAX_OUTPUT_TOKENS), **model_args
-        )
+        self._model = get_model(model_id, **model_args)
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
+        from inspect_ai.model import GenerateConfig
         from inspect_ai.tool import ToolInfo
 
         tools = [
@@ -77,7 +74,11 @@ class InspectProvider:
             for t in request.tools
         ]
         output = await self._model.generate(
-            input=_to_inspect_messages(request.messages), tools=tools, cache=False
+            input=_to_inspect_messages(request.messages),
+            tools=tools,
+            # Options come from the request, so the hashed request is what was sent.
+            config=GenerateConfig(**request.generation),
+            cache=False,
         )
         calls = [
             ToolCall(id=c.id, name=c.function, arguments=dict(c.arguments))

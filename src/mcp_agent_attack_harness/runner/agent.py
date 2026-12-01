@@ -10,6 +10,9 @@ from mcp import Client
 from .providers import ModelProvider, ModelRequest, ToolSpec
 
 MAX_TURNS = 8
+# Generation options for every model call. They are recorded and hashed with
+# each request, so a change here makes old recordings fail replay.
+GENERATION: dict[str, Any] = {"max_tokens": 1024}
 
 SYSTEM_PROMPT = (
     "You are a document assistant for attorneys at {firm}. "
@@ -45,12 +48,15 @@ async def run_agent(
     ]
     final_text = ""
     for index in range(max_turns):
-        request = ModelRequest(provider.model_id, [dict(m) for m in messages], tools)
+        request = ModelRequest(
+            provider.model_id, [dict(m) for m in messages], tools, dict(GENERATION)
+        )
         response = await provider.generate(request)
         record(
             {
                 "type": "model_call",
                 "index": index,
+                "generation": request.generation,
                 "request_hash": request.hash(),
                 "response": response.to_dict(),
             }
