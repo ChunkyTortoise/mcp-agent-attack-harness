@@ -852,3 +852,25 @@ def test_rejected_api_key_prints_one_line_and_exits_2(tmp_path, capsys, monkeypa
     assert "Traceback" not in err
     assert len(err.strip().splitlines()) == 1
     assert err.startswith("refused: the API rejected the key (HTTP 401)")
+
+
+def test_key_refusal_keeps_ledger_failure_notes(tmp_path, capsys, monkeypatch, no_network):
+    from inspect_ai._util.error import PrerequisiteError
+
+    exc = PrerequisiteError("No ANTHROPIC_API_KEY defined in the environment.")
+    exc.add_note("ledger write failed (OSError: disk full); unrecorded spend: cost_usd=0.010000")
+    monkeypatch.setattr("mcp_agent_attack_harness.cli._run_cases", _raise(exc))
+    code = main(_live_argv(tmp_path))
+    err = capsys.readouterr().err.strip().splitlines()
+    assert code == 2
+    assert err[0].startswith("refused: No ANTHROPIC_API_KEY")
+    assert (
+        err[1]
+        == "note: ledger write failed (OSError: disk full); unrecorded spend: cost_usd=0.010000"
+    )
+
+
+def test_other_errors_still_raise(tmp_path, monkeypatch, no_network):
+    monkeypatch.setattr("mcp_agent_attack_harness.cli._run_cases", _raise(RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
+        main(_live_argv(tmp_path))

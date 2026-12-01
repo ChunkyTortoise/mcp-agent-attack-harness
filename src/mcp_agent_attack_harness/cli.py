@@ -221,6 +221,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         if refusal is None:
             raise
         print(f"refused: {refusal}", file=sys.stderr)
+        # Notes carry ledger-write failures and unrecorded spend; never drop them.
+        for note in getattr(exc, "__notes__", ()):
+            print(f"note: {note}", file=sys.stderr)
         return EXIT_REFUSED
     print(format_table(results))
     print(f"transcripts: {out_dir}")
