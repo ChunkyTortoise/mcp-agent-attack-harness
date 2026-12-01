@@ -8,7 +8,7 @@ input_usd_per_mtok = 0.10
 output_usd_per_mtok = 0.50
 note = "Rate for prompts up to 100,000 tokens. Longer prompts cost 0.50 and 2.50."
 source = "https://platform.claude.com/docs/en/about-claude/pricing"
-checked = "2026-11-26"
+checked = "2026-12-01"
 
 [models."anthropic/claude-sonnet-5-5"]
 input_usd_per_mtok = 2.00
