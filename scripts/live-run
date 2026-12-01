@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Run `harness run` against a live model with the Anthropic key read from the
+# macOS Keychain, so no person or agent has to paste it.
+#
+# One-time setup (prompts for the key with hidden input):
+#   security add-generic-password -a "$USER" -s anthropic-harness -w
+#
+# Usage: scripts/live-run --class a --model anthropic/claude-haiku-5-5 \
+#          --repeats 5 --max-run-usd 0.30
+#
+# Rules:
+# - Every live run must name its cap with --max-run-usd. --dry-run needs no
+#   cap and no key.
+# - The key is put in this process's environment only. It is never printed,
+#   logged or written to disk.
+# - If ANTHROPIC_API_KEY is already set, it is used and the Keychain is not read.
+set -euo pipefail
+
+service="${HARNESS_KEYCHAIN_SERVICE:-anthropic-harness}"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+dry_run=0
+has_cap=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry_run=1 ;;
+    --max-run-usd | --max-run-usd=*) has_cap=1 ;;
+  esac
+done
+
+if [[ $dry_run -eq 1 ]]; then
+  exec uv run harness run "$@"
+fi
+
+if [[ $has_cap -eq 0 ]]; then
+  echo "live-run: refusing a live run without --max-run-usd <amount>" >&2
+  exit 2
+fi
+
+if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
+  if ! command -v security >/dev/null 2>&1; then
+    echo "live-run: macOS 'security' not found; set ANTHROPIC_API_KEY instead" >&2
+    exit 3
+  fi
+  if ! key="$(security find-generic-password -a "$USER" -s "$service" -w 2>/dev/null)"; then
+    echo "live-run: no Keychain item for service '$service'. Add it with:" >&2
+    echo "  security add-generic-password -a \"\$USER\" -s $service -w" >&2
+    exit 3
+  fi
+  export ANTHROPIC_API_KEY="$key"
+  unset key
+fi
+
+exec uv run harness run "$@"

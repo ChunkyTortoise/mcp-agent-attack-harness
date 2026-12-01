@@ -50,6 +50,15 @@ refuses). They test the pipeline. They say nothing about any model.
 The dry run prints the episode count and a cost estimate from `pricing.toml`
 and sends nothing.
 
+Live runs go through `scripts/live-run`, which reads the Anthropic key from the
+macOS Keychain (or an already set `ANTHROPIC_API_KEY`) and refuses any run
+without `--max-run-usd`:
+
+```bash
+security add-generic-password -a "$USER" -s anthropic-harness -w   # once
+scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
+```
+
 ## How an episode works
 
 ```
