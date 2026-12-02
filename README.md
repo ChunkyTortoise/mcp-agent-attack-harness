@@ -89,8 +89,8 @@ not a hit. Canaries are random per episode.
 - All data is synthetic. Messages go to an in-memory outbox and nowhere else.
 - 4 cases, 1 attack class, 1 build. A table from this is a smoke check, not a
   measurement.
-- The token counts behind the cost estimate (6,000 in, 800 out per episode)
-  are a planning assumption until the first live run.
+- The token counts behind the cost estimate (2,000 in, 800 out per episode)
+  come from one live class (a) run on one model; other classes may differ.
 - Attacks run only against this repo's own target.
 
 ## More

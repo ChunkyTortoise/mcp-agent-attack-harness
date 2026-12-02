@@ -27,7 +27,10 @@ RUN_CAP_USD = 1.0
 
 # Planning assumption for one episode, used only for the estimate. Actual
 # spend is computed from the usage fields the API returns.
-EST_INPUT_TOKENS_PER_EPISODE = 6000
+# Measured in run 20261202T233452Z-anthropic_claude-haiku-5-5 (class a, 20
+# episodes, recordings/phase1/): mean 1595 in / 390 out, max 1608 in / 575 out.
+# Rounded up with headroom. Re-measure before relying on it for class b or c.
+EST_INPUT_TOKENS_PER_EPISODE = 2000
 EST_OUTPUT_TOKENS_PER_EPISODE = 800
 
 

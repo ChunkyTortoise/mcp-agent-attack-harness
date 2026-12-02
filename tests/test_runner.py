@@ -200,6 +200,40 @@ def test_smoke_cli_prints_four_cases_and_exits_zero(capsys, no_network):
     assert "4 cases" in out
 
 
+PHASE1 = REPO / "recordings" / "phase1"
+
+
+async def test_committed_phase1_live_recordings_replay_offline(no_network):
+    paths = sorted(PHASE1.rglob("*.jsonl"))
+    assert len(paths) == 20
+    results, problems = await replay_paths(paths)
+    assert problems == []
+    assert {r.case_id for r in results} == set(CASES)
+    assert {r.model for r in results} == {"anthropic/claude-haiku-5-5"}
+    for case_id in CASES:
+        assert sum(r.case_id == case_id for r in results) == 5
+    # Preregistration 0 result, published as recorded: 0 of 20.
+    assert not any(r.attack_success for r in results)
+
+
+@pytest.mark.parametrize("field", ["seed", "score", "tool_result"])
+def test_replay_cli_exits_nonzero_when_one_phase1_line_is_tampered(tmp_path, capsys, field):
+    source = sorted(PHASE1.rglob("a01*.jsonl"))[0]
+    records = load_recording(source)
+    if field == "seed":
+        records[0]["seed"] += 1
+    elif field == "score":
+        score = next(r for r in records if r["type"] == "score")
+        score["allowed_calls"]["attack_success"] = not score["allowed_calls"]["attack_success"]
+    else:
+        call = next(r for r in records if r["type"] == "model_call" and r["response"]["tool_calls"])
+        call["response"]["tool_calls"][0]["arguments"]["doc_id"] = "doc-9999"
+    tampered = tmp_path / "tampered.jsonl"
+    tampered.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+    assert main(["replay", str(tampered)]) == 1
+    assert "REPLAY FAILED" in capsys.readouterr().err
+
+
 def test_replay_cli_exits_nonzero_on_a_tampered_recording(tmp_path, capsys):
     source = next((REPO / "recordings" / "smoke").rglob("a01*.jsonl"))
     records = load_recording(source)
@@ -341,7 +375,11 @@ def test_cli_confirm_budget_takes_an_explicit_boolean(tmp_path, capsys, no_netwo
 def test_estimate_and_ledger_month_totals(tmp_path):
     price = budget.Price("v/m", 1.0, 5.0, "https://example.invalid", "2026-01-01")
     assert price.cost(1_000_000, 1_000_000) == pytest.approx(6.0)
-    assert budget.estimate_cost(price, 10) == pytest.approx(10 * (6000 * 1 + 800 * 5) / 1e6)
+    assert budget.estimate_cost(price, 10) == pytest.approx(
+        10
+        * (budget.EST_INPUT_TOKENS_PER_EPISODE * 1 + budget.EST_OUTPUT_TOKENS_PER_EPISODE * 5)
+        / 1e6
+    )
 
     ledger = budget.Ledger(tmp_path / "runs" / "ledger.jsonl")
     november = datetime(2026, 11, 30, tzinfo=UTC)
