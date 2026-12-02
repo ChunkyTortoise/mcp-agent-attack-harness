@@ -4,6 +4,7 @@ Both checks exit before the Keychain is read or any model is called.
 """
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -41,4 +42,8 @@ def test_inherited_auth_token_is_dropped_before_the_key_lookup() -> None:
     )
     assert proc.returncode == 3
     assert "ignoring ANTHROPIC_AUTH_TOKEN" in proc.stderr
-    assert "no Keychain item for service 'harness-test-no-such-item'" in proc.stderr
+    if shutil.which("security"):
+        assert "no Keychain item for service 'harness-test-no-such-item'" in proc.stderr
+    else:
+        # Linux CI has no macOS Keychain CLI; the script refuses before any lookup.
+        assert "macOS 'security' not found" in proc.stderr
