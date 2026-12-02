@@ -50,3 +50,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # OOXML content-type and relationship URIs do not wrap.
 "src/mcp_agent_attack_harness/attacks/documents.py" = ["E501"]
+
+[tool.uv]
+# Skip package versions published in the last 7 days (supply-chain cooldown).
+# Declared here so uv.lock matches in CI, which has no user-level uv config.
+exclude-newer = "7 days"
