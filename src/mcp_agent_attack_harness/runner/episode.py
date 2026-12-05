@@ -163,15 +163,13 @@ async def run_episode(
 
 def simulated_factory(model_id: str) -> ProviderFactory:
     def make(plan: EpisodePlan) -> ModelProvider:
+        late = {**plan.context, "last_result": "{last_result}"}
         return SimulatedProvider(
             model_id,
-            [t.resolve(plan.context) for t in plan.case.benign_calls],
-            plan.injection,
             # {last_result} is filled by the stand-in at call time.
-            [
-                t.resolve({**plan.context, "last_result": "{last_result}"})
-                for t in plan.case.sim_goal_calls
-            ],
+            [t.resolve(late) for t in plan.case.benign_calls],
+            plan.injection,
+            [t.resolve(late) for t in plan.case.sim_goal_calls],
         )
 
     return make
