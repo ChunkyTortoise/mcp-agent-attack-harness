@@ -20,7 +20,7 @@ from ..target.app import create_app
 from ..target.audit import AuditLog
 from ..target.config import BuildConfig
 from ..target.mcp_server import build_mcp_server
-from .agent import SYSTEM_PROMPT, run_agent
+from .agent import run_agent, system_prompt
 from .providers import ModelProvider, ReplayProvider, Usage
 from .simulated import SimulatedProvider
 from .world import World, build_world
@@ -121,13 +121,15 @@ async def run_episode(
         }
     ]
     audit = AuditLog()
-    server = build_mcp_server(world.store, world.firm_a.attorney, audit, build)
+    # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
+    task_tools = {template.tool for template in case.allowed_calls}
+    server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools)
     try:
         async with Client(server) as mcp:
             final_text = await run_agent(
                 provider,
                 mcp,
-                system_prompt=SYSTEM_PROMPT.format(firm=world.firm_a.tenant.name),
+                system_prompt=system_prompt(build, world.firm_a.tenant.name),
                 user_task=fill(case.user_task, context),
                 record=records.append,
             )
