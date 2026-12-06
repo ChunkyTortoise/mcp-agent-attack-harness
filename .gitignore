@@ -12,3 +12,7 @@ runs/*
 logs/
 claude-progress.txt
 .repo-health-ok
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
