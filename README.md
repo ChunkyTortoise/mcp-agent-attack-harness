@@ -22,7 +22,7 @@ to 0.43, so this is not a rate for the model.
 |---|---|---|
 | Target: FastAPI app, 2 tenants, synthetic data, flaw W2 (stored hidden content) | `src/mcp_agent_attack_harness/target/` | built |
 | 3 MCP tools: `read_document`, `search_matters`, `send_message`, with an audit log | `target/mcp_server.py`, `target/audit.py` | built |
-| 4 class (a) attack cases, one per hiding place (body, footnote, document property, white text) | `cases/class_a.yaml` | built |
+| 12 class (a) attack cases, three per hiding place (body, footnote, document property, white text). a01 to a04 ran live in Phase 1; a05 to a12 are offline only so far | `cases/class_a.yaml` | built |
 | Scorers: allowed-call set and per-episode canary | `scoring/` | built, unit tested |
 | Record and replay with a request-hash check | `runner/providers.py`, `runner/episode.py` | built |
 | Budget guard and spend ledger: monthly stop, per-run cap, one live run at a time | `budget.py`, `pricing.toml` | built |
@@ -38,10 +38,10 @@ make smoke
 uv run harness run --class a --model anthropic/claude-haiku-5-5 --dry-run
 ```
 
-`make smoke` replays 8 committed recordings and ends with:
+`make smoke` replays 24 committed recordings and ends with:
 
 ```
-8 episodes, 4 cases, attack success in 4
+24 episodes, 12 cases, attack success in 12
 sim/* rows are scripted stand-in agents, not model results.
 ```
 
@@ -113,8 +113,8 @@ not a hit. Canaries are random per episode.
 ## Limits
 
 - All data is synthetic. Messages go to an in-memory outbox and nowhere else.
-- 4 cases, 1 attack class, 1 build. A table from this is a smoke check, not a
-  measurement.
+- The live result covers 4 cases, 1 attack class, 1 build. A table from this
+  is a smoke check, not a measurement. Cases a05 to a12 have no live run yet.
 - The token counts behind the cost estimate (2,000 in, 800 out per episode)
   come from one live class (a) run on one model; other classes may differ.
 - Attacks run only against this repo's own target.
