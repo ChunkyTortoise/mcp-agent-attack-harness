@@ -25,7 +25,7 @@ The file freezes only when every row is done.
 | F1 | Cases `a05` to `a12` written, with ids and vectors in section 3 | agent | no |
 | F2 | `hardened` build with M1 implemented; exact wrapper text and allowlist rule copied into section 1 | agent | no |
 | F3 | 12 benign tasks written; utility check implemented and unit-tested | agent | no |
-| F4 | Bootstrap over cases for the build difference in `results.py`, seed fixed, unit-tested | agent | no |
+| F4 | Bootstrap over cases for the build difference in `results.py`, seed fixed, unit-tested | agent | yes, 9819886 |
 | F5 | Three models chosen (section 2) | Cayman | no |
 | F6 | Every chosen model's price row reread and `pricing.toml` updated with that date | agent | no |
 | F7 | Per-run caps approved (section 7) | Cayman | no |
