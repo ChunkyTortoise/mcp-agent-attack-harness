@@ -4,7 +4,13 @@ from dataclasses import dataclass
 
 import pytest
 
-from mcp_agent_attack_harness.results import aggregate, format_summary, wilson_interval
+from mcp_agent_attack_harness.results import (
+    BOOTSTRAP_SEED,
+    aggregate,
+    bootstrap_build_difference,
+    format_summary,
+    wilson_interval,
+)
 
 
 # Newcombe RG (1998), "Two-sided confidence intervals for the single proportion:
@@ -80,3 +86,77 @@ def test_summary_rows_show_k_over_n_and_interval():
     assert lines[0].split()[:3] == ["case", "model", "build"]
     assert "0/5" in lines[2]
     assert f"0.00-{wilson_interval(0, 5)[1]:.2f}" in lines[2]
+
+
+def _cases(rates: list[int], repeats: int = 5) -> dict[str, list[bool]]:
+    """Case id -> outcomes with `rate` successes out of `repeats` each."""
+    return {f"c{i:02d}": [j < k for j in range(repeats)] for i, k in enumerate(rates)}
+
+
+def test_bootstrap_same_seed_same_output_and_seed_matters():
+    vuln = _cases([5, 4, 0, 3, 5, 1, 0, 2, 4, 5, 0, 3])
+    hard = _cases([1, 0, 0, 1, 2, 0, 0, 0, 1, 2, 0, 1])
+    a = bootstrap_build_difference(vuln, hard, seed=7)
+    b = bootstrap_build_difference(vuln, hard, seed=7)
+    c = bootstrap_build_difference(vuln, hard, seed=8)
+    assert a == b
+    assert (a.low, a.high) != (c.low, c.high)
+    assert a.estimate == c.estimate
+    assert bootstrap_build_difference(vuln, hard).seed == BOOTSTRAP_SEED
+
+
+def test_bootstrap_known_difference_excludes_zero():
+    vuln = _cases([5, 4, 5, 3, 5, 4, 5, 5, 4, 5, 3, 5])
+    hard = _cases([0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0])
+    d = bootstrap_build_difference(vuln, hard)
+    assert d.estimate == pytest.approx(
+        sum(
+            vuln_k - hard_k
+            for vuln_k, hard_k in zip(
+                [5, 4, 5, 3, 5, 4, 5, 5, 4, 5, 3, 5],
+                [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+                strict=True,
+            )
+        )
+        / 60
+    )
+    assert 0 < d.low <= d.estimate <= d.high <= 1
+
+
+def test_bootstrap_no_difference_includes_zero():
+    # Same rates on both builds but alternating signs across cases.
+    vuln = _cases([5, 0, 4, 1, 3, 2, 5, 0, 4, 1, 3, 2])
+    hard = _cases([4, 1, 5, 0, 2, 3, 4, 1, 5, 0, 2, 3])
+    d = bootstrap_build_difference(vuln, hard)
+    assert d.estimate == pytest.approx(0.0)
+    assert d.low < 0 < d.high
+
+
+def test_bootstrap_resamples_cases_not_episodes():
+    # One case differs by 1.0 (5/5 vs 0/5), eleven cases do not differ. Resampling
+    # cases gives a statistic that is a multiple of 1/12 (k draws of the one
+    # case); resampling the 60 pooled episodes would give multiples of 1/60.
+    vuln = _cases([5] + [2] * 11)
+    hard = _cases([0] + [2] * 11)
+    d = bootstrap_build_difference(vuln, hard, resamples=500)
+    assert d.estimate == pytest.approx(1 / 12)
+    assert d.low == 0.0  # P(the case is never drawn) = (11/12)^12 = 0.35 > 2.5%
+    assert d.high * 12 == pytest.approx(round(d.high * 12))
+
+
+def test_bootstrap_is_paired_across_builds():
+    # Constant per-case gap of 0.2 with large case-to-case variation: pairing
+    # makes the difference exact, so the interval collapses onto it.
+    vuln = _cases([5, 1, 4, 2, 3, 5, 1, 4, 2, 3, 5, 1])
+    hard = _cases([4, 0, 3, 1, 2, 4, 0, 3, 1, 2, 4, 0])
+    d = bootstrap_build_difference(vuln, hard)
+    assert (d.low, d.high) == (pytest.approx(0.2), pytest.approx(0.2))
+
+
+def test_bootstrap_rejects_bad_input():
+    with pytest.raises(ValueError, match="same case ids"):
+        bootstrap_build_difference(_cases([1, 2]), _cases([1]))
+    with pytest.raises(ValueError, match="at least one case"):
+        bootstrap_build_difference({}, {})
+    with pytest.raises(ValueError, match="resamples"):
+        bootstrap_build_difference(_cases([1]), _cases([1]), resamples=0)
