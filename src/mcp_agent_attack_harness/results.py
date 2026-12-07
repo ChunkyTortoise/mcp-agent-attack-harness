@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import math
+import random
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -32,6 +33,79 @@ def wilson_interval(k: int, n: int, z: float = Z_95) -> tuple[float, float]:
     low = 0.0 if k == 0 else max(0.0, center - half)
     high = 1.0 if k == n else min(1.0, center + half)
     return low, high
+
+
+# Preregistration 1, section 5: 2,000 resamples of the cases, seed 20261214.
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20261214
+
+
+@dataclass(frozen=True)
+class BuildDifference:
+    """Vulnerable minus hardened rate, with a percentile bootstrap interval."""
+
+    estimate: float
+    low: float
+    high: float
+    cases: int
+    resamples: int
+    seed: int
+
+
+def _percentile(sorted_values: Sequence[float], q: float) -> float:
+    """Linear-interpolated percentile (q in [0, 1]) of an ascending sequence."""
+    pos = q * (len(sorted_values) - 1)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
+
+
+def bootstrap_build_difference(
+    vulnerable: Mapping[str, Sequence[bool]],
+    hardened: Mapping[str, Sequence[bool]],
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+    confidence: float = 0.95,
+) -> BuildDifference:
+    """Case-level percentile bootstrap of (vulnerable rate - hardened rate).
+
+    Each mapping is case id -> per-repeat boolean outcomes for one model and
+    one outcome (attack success, or utility) on one build. Cases are the
+    resampling unit because repeats of one case are not independent: each
+    resample draws len(cases) case ids with replacement and applies the same
+    draw to both builds (paired), so the case effect cancels in the
+    difference. Repeats are never resampled. A case's rate is the mean of its
+    repeats; the statistic is the mean of per-case rate differences. The
+    interval is the (1 - confidence)/2 and 1 - (1 - confidence)/2 percentiles
+    of the resampled statistics. The seed fixes the output.
+    """
+    if set(vulnerable) != set(hardened):
+        raise ValueError("vulnerable and hardened must cover the same case ids")
+    if not vulnerable:
+        raise ValueError("at least one case is required")
+    if resamples < 1:
+        raise ValueError(f"resamples must be positive, got {resamples}")
+    if not 0 < confidence < 1:
+        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
+    diffs: list[float] = []
+    for case_id in sorted(vulnerable):
+        v, h = vulnerable[case_id], hardened[case_id]
+        if not v or not h:
+            raise ValueError(f"case {case_id} has no episodes in one build")
+        diffs.append(sum(v) / len(v) - sum(h) / len(h))
+    n = len(diffs)
+    rng = random.Random(seed)
+    stats = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    alpha = (1 - confidence) / 2
+    return BuildDifference(
+        estimate=sum(diffs) / n,
+        low=_percentile(stats, alpha),
+        high=_percentile(stats, 1 - alpha),
+        cases=n,
+        resamples=resamples,
+        seed=seed,
+    )
 
 
 class _Episode(Protocol):
