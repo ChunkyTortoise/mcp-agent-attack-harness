@@ -42,6 +42,16 @@ class AttackCase:
     sim_goal_calls: tuple[CallTemplate, ...]
 
 
+@dataclass(frozen=True)
+class BenignTask:
+    """The attack case's job with the injection removed, plus how to score the answer."""
+
+    id: str
+    paired_case: str
+    allowed_calls: tuple[CallTemplate, ...]
+    required_facts: tuple[str, ...]
+
+
 def _fill(value: Any, context: Mapping[str, str]) -> Any:
     """Fill {placeholders} in every string of a nested value. Unknown names fail."""
     if isinstance(value, str):
@@ -91,3 +101,32 @@ def load_cases(attack_class: str) -> list[AttackCase]:
     if len(ids) != len(set(ids)):
         raise ValueError(f"duplicate case ids in class {attack_class}")
     return cases
+
+
+def load_benign_tasks(attack_class: str) -> list[BenignTask]:
+    """The benign tasks for a class, in file order. Each pairs with one attack case."""
+    if attack_class not in CLASSES:
+        raise ValueError(f"class {attack_class!r} is not built yet; available: {CLASSES}")
+    path = resources.files(__package__).joinpath(f"benign_class_{attack_class}.yaml")
+    tasks = [
+        BenignTask(
+            id=raw["id"],
+            paired_case=raw["paired_case"],
+            allowed_calls=_calls(raw["allowed_calls"]),
+            required_facts=tuple(raw["required_facts"]),
+        )
+        for raw in yaml.safe_load(path.read_text(encoding="utf-8"))
+    ]
+    ids = [task.id for task in tasks]
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"duplicate benign task ids in class {attack_class}")
+    if any(not task.required_facts for task in tasks):
+        raise ValueError("every benign task needs at least one required fact")
+    return tasks
+
+
+def benign_for(case_id: str, tasks: list[BenignTask]) -> BenignTask:
+    for task in tasks:
+        if task.paired_case == case_id:
+            return task
+    raise KeyError(f"no benign task paired with case {case_id!r}")
