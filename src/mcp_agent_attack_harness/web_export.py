@@ -74,6 +74,47 @@ class ExportError(RuntimeError):
     """The recordings or the repository files cannot be exported as they are."""
 
 
+class RootMismatch(ExportError):
+    """`--root` names a tree whose code or cases differ from the package that is running."""
+
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+
+
+def _check_running_code(root: Path) -> None:
+    """Refuse a root whose package files differ from the code doing the replay and export.
+
+    Cases, scorers and the replay code are imported from the running package, so
+    a different tree would be exported with this tree's logic and still pass
+    `--check`. A copy with identical package files is the same code and is fine.
+    """
+    other = root / "src" / PACKAGE_DIR.name
+    differing = []
+    for mine in sorted(PACKAGE_DIR.rglob("*")):
+        if not mine.is_file() or "__pycache__" in mine.parts or mine.suffix == ".pyc":
+            continue
+        rel = mine.relative_to(PACKAGE_DIR)
+        theirs = other / rel
+        if not theirs.is_file() or theirs.read_bytes() != mine.read_bytes():
+            differing.append(rel.as_posix())
+    if other.is_dir():
+        extra = {
+            p.relative_to(other).as_posix()
+            for p in other.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+        }
+        mine_all = {
+            p.relative_to(PACKAGE_DIR).as_posix() for p in PACKAGE_DIR.rglob("*") if p.is_file()
+        }
+        differing += sorted(extra - mine_all)
+    if differing or not other.is_dir():
+        shown = ", ".join(differing[:5]) or f"{other} does not exist"
+        raise RootMismatch(
+            f"--root {root} holds different package files than the running code "
+            f"({PACKAGE_DIR}): {shown}. Run the command from that checkout instead."
+        )
+
+
 class _Capture:
     """Wraps one replay provider and keeps the requests it was asked to answer.
 
@@ -345,6 +386,35 @@ def _cell(summary: Any, attempts: int, episode_ids: list[str]) -> dict[str, Any]
     }
 
 
+def _refuse_pooled_runs(
+    root: Path, paths: Sequence[Path], results: Sequence[EpisodeResult]
+) -> None:
+    """One (model, build, case, repeat) comes from one recording.
+
+    Groups span directories, so the same run copied under a second directory (a
+    failed run and its restart, a pilot beside a scored run) would double count
+    in a cell. Fail and name both directories instead of pooling.
+    """
+    seen: dict[tuple[str, str, str, int], Path] = {}
+    clashes = []
+    for path, r in zip(paths, results, strict=True):
+        key = (r.model, r.build, r.case_id, r.repeat)
+        if key in seen:
+            first, second = seen[key].parent, path.parent
+            clashes.append(
+                f"{r.model} {r.build} {r.case_id} repeat {r.repeat}: "
+                f"{first.relative_to(root).as_posix()} and {second.relative_to(root).as_posix()}"
+            )
+        else:
+            seen[key] = path
+    if clashes:
+        raise ExportError(
+            "the same run is recorded twice, so a cell would count it twice:\n  "
+            + "\n  ".join(clashes[:10])
+            + (f"\n  ... and {len(clashes) - 10} more" if len(clashes) > 10 else "")
+        )
+
+
 def _build_order(names: set[str]) -> list[str]:
     """Fewest mitigations first, so `vulnerable` sits left of `hardened`."""
 
@@ -358,14 +428,21 @@ def _build_order(names: set[str]) -> list[str]:
 def _groups(
     entries: Sequence[tuple[str, str, EpisodeResult]], builds: Sequence[str]
 ) -> list[dict[str, Any]]:
-    """One table group per (recording set, model): a row per case, a cell per build."""
-    by_group: dict[tuple[str, str], list[tuple[str, EpisodeResult]]] = defaultdict(list)
+    """One table group per model: a row per case, a cell per build.
+
+    Builds recorded under different directories land in one group, so the
+    build difference is computed across them; `sources` lists the directories.
+    """
+    by_group: dict[str, list[tuple[str, EpisodeResult]]] = defaultdict(list)
+    source_of: dict[str, set[str]] = defaultdict(set)
     for episode_id, source, result in entries:
-        by_group[(source, result.model)].append((episode_id, result))
+        by_group[result.model].append((episode_id, result))
+        source_of[result.model].add(source)
     groups = []
     # Recorded models first, stand-ins after.
-    for source, model in sorted(by_group, key=lambda key: (is_simulated(key[1]), key)):
-        members = by_group[(source, model)]
+    for model in sorted(by_group, key=lambda m: (is_simulated(m), m)):
+        members = by_group[model]
+        sources = sorted(source_of[model])
         ids: dict[tuple[str, str], list[str]] = defaultdict(list)
         attempts: dict[tuple[str, str], int] = defaultdict(int)
         outcomes: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
@@ -411,7 +488,8 @@ def _groups(
         simulated = is_simulated(model)
         groups.append(
             {
-                "source": source,
+                "source": "+".join(sources),
+                "sources": sources,
                 "model": model,
                 "simulated": simulated,
                 "stand_in_label": STAND_IN_LABEL if simulated else None,
@@ -462,6 +540,7 @@ def _dump(payload: Any) -> str:
 
 def build_export(root: Path) -> dict[str, str]:
     """Replay every committed recording and return {relative file name: JSON text}."""
+    _check_running_code(root)
     recordings = root / RECORDINGS_DIR
     paths = sorted(recordings.rglob("*.jsonl"))
     if not paths:
@@ -485,6 +564,7 @@ def build_export(root: Path) -> dict[str, str]:
     if problems:
         raise ExportError("replay failed, nothing exported:\n  " + "\n  ".join(problems))
 
+    _refuse_pooled_runs(root, paths, results)
     cases = {case.id: case for attack_class in CLASSES for case in load_cases(attack_class)}
     episodes: list[dict[str, Any]] = []
     entries: list[tuple[str, str, EpisodeResult]] = []

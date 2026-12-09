@@ -187,24 +187,72 @@ def test_featured_episode_is_a_success_when_one_exists(index, episodes):
 
 
 def test_new_recordings_appear_with_no_code_change(repo_copy):
-    """A new recording set and a build the model had no run on show up as a group and a cell."""
-    source = repo_copy / "recordings" / "smoke" / "hardened-sim-compliant"
-    shutil.copytree(source, repo_copy / "recordings" / "phase9" / "run-x")
+    """A new recording set under a new directory shows up as a source with no code change."""
+    smoke = repo_copy / "recordings" / "smoke"
+    moved = repo_copy / "recordings" / "phase9" / "run-x"
+    moved.parent.mkdir()
+    shutil.move(smoke / "hardened-sim-compliant", moved)
     assert main(["export-web", "--root", str(repo_copy), "--check"]) == 1
     assert main(["export-web", "--root", str(repo_copy)]) == 0
     index = json.loads(
         (repo_copy / web_export.OUT_DIR / web_export.INDEX_NAME).read_text(encoding="utf-8")
     )
-    added = [g for g in index["groups"] if g["source"] == "phase9"]
-    assert len(added) == 1 and added[0]["model"] == "sim/compliant"
-    assert added[0]["totals"]["hardened"]["episodes"] == len(list(source.glob("*.jsonl")))
-    assert added[0]["totals"]["vulnerable"] is None
     assert "phase9" in [s["id"] for s in index["sources"]]
+    [group] = [g for g in index["groups"] if g["model"] == "sim/compliant"]
+    assert group["sources"] == ["phase9", "smoke"]
+    assert group["totals"]["hardened"]["episodes"] == len(list(moved.glob("*.jsonl")))
     # Removing the set again removes its JSON, so no orphan file is left behind.
     shutil.rmtree(repo_copy / "recordings" / "phase9")
     assert main(["export-web", "--root", str(repo_copy)]) == 0
     assert main(["export-web", "--root", str(repo_copy), "--check"]) == 0
     assert not list((repo_copy / web_export.OUT_DIR).rglob("phase9--*"))
+
+
+def _group(root: Path, model: str) -> dict:
+    index = json.loads((root / web_export.OUT_DIR / web_export.INDEX_NAME).read_text("utf-8"))
+    [group] = [g for g in index["groups"] if g["model"] == model]
+    return group
+
+
+def test_group_spans_directories(repo_copy):
+    """Builds of one model recorded under different top-level directories share a group."""
+    before = _group(repo_copy, "sim/compliant")
+    assert before["build_difference"] is not None
+    moved = repo_copy / "recordings" / "elsewhere" / "sim-compliant"
+    moved.parent.mkdir()
+    shutil.move(repo_copy / "recordings" / "smoke" / "sim-compliant", moved)
+    assert main(["export-web", "--root", str(repo_copy)]) == 0
+    after = _group(repo_copy, "sim/compliant")
+    assert after["build_difference"] == before["build_difference"]
+    assert after["sources"] == ["elsewhere", "smoke"]
+    assert after["totals"].keys() == before["totals"].keys()
+    assert after["totals"]["vulnerable"] == before["totals"]["vulnerable"]
+
+
+def test_pooled_runs_in_two_directories_are_refused(repo_copy, capsys):
+    """The same (model, build, case, repeat) in two directories would double count a cell."""
+    source = repo_copy / "recordings" / "smoke" / "hardened-sim-compliant"
+    shutil.copytree(source, repo_copy / "recordings" / "phase9" / "run-x")
+    assert main(["export-web", "--root", str(repo_copy)]) == 1
+    err = capsys.readouterr().err
+    assert "hardened-sim-compliant" in err and "phase9" in err and "smoke" in err
+
+
+def test_root_with_other_code_is_refused(repo_copy, capsys):
+    """--root names a tree whose code or cases differ from the running package: exit 2."""
+    case_file = repo_copy / "src" / "mcp_agent_attack_harness" / "cases" / "class_a.yaml"
+    original = case_file.read_text(encoding="utf-8")
+    first_title = next(line for line in original.splitlines() if "title:" in line)
+    case_file.write_text(original.replace(first_title, first_title + " (edited)", 1), "utf-8")
+    assert main(["export-web", "--root", str(repo_copy), "--check"]) == 2
+    assert "class_a.yaml" in capsys.readouterr().err
+    case_file.write_text(original, encoding="utf-8")
+    code = repo_copy / "src" / "mcp_agent_attack_harness" / "web_export.py"
+    code.write_text(code.read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    assert main(["export-web", "--root", str(repo_copy), "--check"]) == 2
+    assert "web_export.py" in capsys.readouterr().err
+    code.write_text(code.read_text(encoding="utf-8").removesuffix("\n# changed\n"), "utf-8")
+    assert main(["export-web", "--root", str(repo_copy), "--check"]) == 0
 
 
 def test_export_refuses_a_missing_linked_file_and_a_readme_without_limits(repo_copy, capsys):

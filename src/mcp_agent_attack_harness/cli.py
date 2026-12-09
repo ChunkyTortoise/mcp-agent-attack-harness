@@ -323,6 +323,9 @@ def cmd_export_web(args: argparse.Namespace) -> int:
     root = Path(args.root)
     try:
         files = web_export.build_export(root)
+    except web_export.RootMismatch as exc:
+        print(f"EXPORT REFUSED: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
     except web_export.ExportError as exc:
         print(f"EXPORT FAILED: {exc}", file=sys.stderr)
         return EXIT_FAILED
