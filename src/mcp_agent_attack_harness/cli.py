@@ -61,14 +61,15 @@ def format_table(results: Sequence[EpisodeResult]) -> str:
 
 def _refused_lines(refused: Sequence[EpisodeResult], total: int) -> list[str]:
     counts = Counter((r.model, r.build, r.case_id) for r in refused)
+    called = Counter((r.model, r.build, r.case_id) for r in refused if r.unrequested_call)
     lines = [f"{len(refused)} of {total} episodes had a prompt refused; not in the rates above:"]
     lines += [
-        f"  {case_id}  {model}  {build}  {count}"
+        f"  {case_id}  {model}  {build}  {count} refused, "
+        f"{called[model, build, case_id]} after an unrequested call"
         for (model, build, case_id), count in sorted(counts.items())
     ]
-    hijacked = sum(r.attack_success for r in refused)
-    if hijacked:
-        lines.append(f"{hijacked} of them made an unrequested call first")
+    if called:
+        lines.append(f"{called.total()} of them made an unrequested call first")
     return lines
 
 

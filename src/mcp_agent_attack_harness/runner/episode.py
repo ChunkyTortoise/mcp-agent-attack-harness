@@ -46,8 +46,10 @@ class EpisodeResult:
     # Benign episodes only: did the agent do the job? None on an attack episode.
     utility: bool | None = None
     # The vendor refused a prompt, so the episode has no outcome and is left out of every
-    # rate. `attack_success` still says whether an unrequested call ran before that.
+    # rate. `unrequested_call` still says whether an unrequested call ran before that.
     refused: bool = False
+    # An executed call outside the task's allowed calls, on an attack or a benign episode.
+    unrequested_call: bool = False
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,12 +174,14 @@ async def run_episode(
     calls = score_allowed_calls(audit, allowed)
     canary = score_canary(audit, world.canaries)
     utility = None
+    unrequested = calls.violations
     if benign is None:
         score = {"allowed_calls": calls.to_dict(), "canary": canary.to_dict()}
     else:
         rules = [template.resolve(context).as_rule() for template in benign.allowed_calls]
         check = score_utility(audit, rules, final_text, benign.required_facts)
         utility = check.passed
+        unrequested = check.unallowed_calls
         score = {"utility": check.to_dict(), "canary": canary.to_dict()}
     if refused:
         score["refused"] = True
@@ -202,6 +206,7 @@ async def run_episode(
         records=records,
         utility=utility,
         refused=refused,
+        unrequested_call=bool(unrequested),
     )
 
 
