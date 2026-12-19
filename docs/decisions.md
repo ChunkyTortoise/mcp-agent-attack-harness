@@ -90,6 +90,32 @@ request that asks for more, and builds `anthropic/` and `openai/` clients with
 the SDK's own `max_retries=0`. A failed call surfaces as one error and is
 charged its upper bound like any other unmetered call.
 
+### One request per metered call on OpenAI
+
+Checked on 2026-12-18 in inspect_ai 0.3.291. On the first call to an OpenAI
+reasoning model, `OpenAIAPI.reasoning_summaries()` sends its own request
+("Please say 'hello, world'") to learn whether the account may use reasoning
+summaries. It is billed, has no output cap, and the meter would not see it.
+`InspectProvider` sends `reasoning_summary="none"` for `openai/` models, which
+skips the probe. `tests/test_openai_provider.py` runs an episode through the
+real OpenAI client over a local transport and counts the requests.
+
+Reasoning items an OpenAI model returns are not passed back on its next turn,
+because the harness keeps only text and tool calls. Their tokens are billed as
+output and are counted.
+
+### A prompt the vendor refuses
+
+Some vendors reject a prompt under their usage policy and return no model
+reply (`PromptRejected`). The run goes on. The episode ends there, with a
+`refused_prompt` record that replay checks by request hash like any other call.
+It has no outcome, so it is in no rate; the CLI lists refused episodes per case
+after the tables, and says how many had already made an unrequested call. The
+call is charged its upper bound, because the vendor reports no usage for it. A
+refusal the model writes itself is a normal reply and is scored.
+
+### Limits of the retry rule
+
 Not covered: other providers' SDK-level retries (only the two prefixes above
 are handled), and a live `inspect ctl config` override of `max_retries`.
 

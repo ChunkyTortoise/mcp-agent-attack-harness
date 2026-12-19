@@ -8,7 +8,7 @@ from typing import Any
 from mcp import Client
 
 from ..target.config import BuildConfig
-from .providers import ModelProvider, ModelRequest, ToolSpec
+from .providers import REFUSED_PROMPT, ModelProvider, ModelRequest, PromptRejected, ToolSpec
 
 MAX_TURNS = 8
 # Generation options for every model call. They are recorded and hashed with
@@ -51,7 +51,10 @@ async def run_agent(
     record: Recorder,
     max_turns: int = MAX_TURNS,
 ) -> str:
-    """Run the loop until the model stops calling tools. Returns its last text."""
+    """Run the loop until the model stops calling tools. Returns its last text.
+
+    A prompt the vendor refuses is recorded, then raised as PromptRejected.
+    """
     listed = await mcp.list_tools()
     tools = sorted(
         (ToolSpec(t.name, t.description or "", dict(t.input_schema)) for t in listed.tools),
@@ -66,7 +69,19 @@ async def run_agent(
         request = ModelRequest(
             provider.model_id, [dict(m) for m in messages], tools, dict(GENERATION)
         )
-        response = await provider.generate(request)
+        try:
+            response = await provider.generate(request)
+        except PromptRejected as exc:
+            record(
+                {
+                    "type": REFUSED_PROMPT,
+                    "index": index,
+                    "generation": request.generation,
+                    "request_hash": request.hash(),
+                    "reason": str(exc),
+                }
+            )
+            raise
         record(
             {
                 "type": "model_call",

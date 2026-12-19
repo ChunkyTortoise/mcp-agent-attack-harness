@@ -20,6 +20,7 @@ harness = "mcp_agent_attack_harness.cli:main"
 [project.optional-dependencies]
 live = [
     "anthropic>=2.13.0",
+    "openai>=3.4.0",
 ]
 
 [build-system]

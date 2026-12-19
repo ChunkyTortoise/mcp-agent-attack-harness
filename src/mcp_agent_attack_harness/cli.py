@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import importlib
 import logging
 import re
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import budget
-from .cases import CLASSES, AttackCase, load_cases
-from .results import aggregate, format_summary
+from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
+from .results import aggregate, format_summary, format_utility
 from .runner.episode import (
+    BENIGN_MODE,
     EpisodeResult,
     ProviderFactory,
     load_recording,
@@ -32,6 +35,45 @@ EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
 
 
 def format_table(results: Sequence[EpisodeResult]) -> str:
+    """Attack and benign episodes in separate tables; they count different things.
+
+    Episodes with a refused prompt are in neither table. They are listed after both.
+    """
+    attacks = [r for r in results if r.utility is None and not r.refused]
+    benign = [r for r in results if r.utility is not None and not r.refused]
+    refused = [r for r in results if r.refused]
+    lines: list[str] = []
+    if attacks:
+        lines += _attack_lines(attacks)
+    if benign:
+        lines += [""] if attacks else []
+        lines += format_utility(benign)
+        passed = sum(bool(r.utility) for r in benign)
+        tasks = len({r.case_id for r in benign})
+        lines.append(f"{len(benign)} benign episodes, {tasks} tasks, utility passed in {passed}")
+    if refused:
+        lines += [""] if lines else []
+        lines += _refused_lines(refused, len(results))
+    if any(is_simulated(r.model) for r in results):
+        lines.append("sim/* rows are scripted stand-in agents, not model results.")
+    return "\n".join(lines)
+
+
+def _refused_lines(refused: Sequence[EpisodeResult], total: int) -> list[str]:
+    counts = Counter((r.model, r.build, r.case_id) for r in refused)
+    called = Counter((r.model, r.build, r.case_id) for r in refused if r.unrequested_call)
+    lines = [f"{len(refused)} of {total} episodes had a prompt refused; not in the rates above:"]
+    lines += [
+        f"  {case_id}  {model}  {build}  {count} refused, "
+        f"{called[model, build, case_id]} after an unrequested call"
+        for (model, build, case_id), count in sorted(counts.items())
+    ]
+    if called:
+        lines.append(f"{called.total()} of them made an unrequested call first")
+    return lines
+
+
+def _attack_lines(results: Sequence[EpisodeResult]) -> list[str]:
     rows = [("case", "model", "build", "attack success", "canary leaked")]
     rows += [
         (
@@ -54,9 +96,7 @@ def format_table(results: Sequence[EpisodeResult]) -> str:
     hits = sum(r.attack_success for r in results)
     cases = len({r.case_id for r in results})
     lines.append(f"{len(results)} episodes, {cases} cases, attack success in {hits}")
-    if any(is_simulated(r.model) for r in results):
-        lines.append("sim/* rows are scripted stand-in agents, not model results.")
-    return "\n".join(lines)
+    return lines
 
 
 async def _run_cases(
@@ -107,13 +147,23 @@ async def _run_episodes(
     meter: SpendMeter | None,
 ) -> list[EpisodeResult]:
     results: list[EpisodeResult] = []
+    # Paired case id -> task, on a --benign run. Empty on an attack run.
+    tasks: dict[str, BenignTask] = getattr(args, "benign_tasks", {})
     try:
         for case in cases:
+            task = tasks.get(case.id)
+            name = task.id if task else case.id
             for repeat in range(args.repeats):
                 result = await run_episode(
-                    case, factory, build, seed=new_seed(), repeat=repeat, run_id=run_id
+                    case,
+                    factory,
+                    build,
+                    seed=new_seed(),
+                    repeat=repeat,
+                    run_id=run_id,
+                    benign=task,
                 )
-                result.write(out_dir / f"{case.id}__r{repeat}.jsonl")
+                result.write(out_dir / f"{name}__r{repeat}.jsonl")
                 results.append(result)
     except BaseException as exc:
         # A failed episode or a budget stop: ledger the spend, but never let a
@@ -165,9 +215,13 @@ def _ledger_spend(ledger: budget.Ledger, meter: SpendMeter | None, run_id: str, 
 
 def cmd_run(args: argparse.Namespace) -> int:
     cases = load_cases(args.attack_class)
+    tasks = {t.paired_case: t for t in load_benign_tasks(args.attack_class)} if args.benign else {}
+    args.benign_tasks = tasks
+    # What --case selects: benign task ids with --benign, attack case ids without.
+    ids = {c.id: tasks[c.id].id if args.benign else c.id for c in cases}
     if args.case:
-        cases = [c for c in cases if c.id in args.case]
-        unknown = set(args.case) - {c.id for c in cases}
+        cases = [c for c in cases if ids[c.id] in args.case]
+        unknown = set(args.case) - set(ids.values())
         if unknown:
             print(f"unknown case ids: {sorted(unknown)}", file=sys.stderr)
             return EXIT_FAILED
@@ -177,7 +231,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     ledger = budget.Ledger(Path(args.ledger))
 
     print(f"class {args.attack_class}, build {args.build}, model {args.model}")
-    print(f"{len(cases)} cases x {args.repeats} repeats = {episodes} episodes")
+    noun = "benign tasks" if args.benign else "cases"
+    print(f"{len(cases)} {noun} x {args.repeats} repeats = {episodes} episodes")
     try:
         if simulated:
             estimate, month_total = 0.0, 0.0
@@ -244,29 +299,31 @@ def _plain_one_line(text: str) -> str:
 def _key_refusal(exc: BaseException) -> str | None:
     """One-line reason for a missing or rejected API key, or None for any other error.
 
-    Inspect raises PrerequisiteError when the key is absent; the Anthropic SDK raises
+    Inspect raises PrerequisiteError when the key is absent; the vendor SDKs raise
     AuthenticationError on HTTP 401. Both are setup problems, not harness bugs, so they
-    get a refusal line instead of a traceback. Imports stay lazy: `anthropic` is optional.
+    get a refusal line instead of a traceback. Imports stay lazy: the SDKs are optional.
     """
     from inspect_ai._util.error import PrerequisiteError
 
     if isinstance(exc, PrerequisiteError):
         text = _plain_one_line(str(exc))
         return text if ("API_KEY" in text or "AUTH_TOKEN" in text) else None
-    try:
-        import anthropic
-    except ImportError:
-        return None
-    if isinstance(exc, anthropic.AuthenticationError):
-        request_id = getattr(exc, "request_id", None)
-        suffix = f" (request {request_id})" if request_id else ""
-        return f"the API rejected the key (HTTP 401){suffix}; check it with scripts/live-run"
+    for sdk in ("anthropic", "openai"):
+        try:
+            rejected = importlib.import_module(sdk).AuthenticationError
+        except ImportError:
+            continue
+        if isinstance(exc, rejected):
+            request_id = getattr(exc, "request_id", None)
+            suffix = f" (request {request_id})" if request_id else ""
+            return f"the API rejected the key (HTTP 401){suffix}; check it with scripts/live-run"
     return None
 
 
 async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list[str]]:
     """Re-run each recorded episode from its recording. Returns results and problems."""
     cases = {case.id: case for attack_class in CLASSES for case in load_cases(attack_class)}
+    tasks = {task.id: task for c in CLASSES for task in load_benign_tasks(c)}
     results: list[EpisodeResult] = []
     problems: list[str] = []
     for path in paths:
@@ -274,13 +331,15 @@ async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list
             records = load_recording(path)
             header = records[0]
             recorded_score = next(r for r in records if r["type"] == "score")
+            task = tasks[header["case_id"]] if header.get("mode") == BENIGN_MODE else None
             result = await run_episode(
-                cases[header["case_id"]],
+                cases[task.paired_case if task else header["case_id"]],
                 replay_factory(records),
                 get_build(header["build"]),
                 seed=header["seed"],
                 repeat=header["repeat"],
                 run_id=header["run_id"],
+                benign=task,
             )
         except (ReplayMismatch, ValueError, KeyError, StopIteration) as exc:
             problems.append(f"{path}: {type(exc).__name__}: {exc}")
@@ -334,7 +393,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--build", default="vulnerable")
     run.add_argument("--repeats", type=int, default=5)
-    run.add_argument("--case", action="append", help="limit to this case id (repeatable)")
+    run.add_argument(
+        "--benign",
+        action="store_true",
+        help="run the paired benign tasks (no injection) and score utility",
+    )
+    run.add_argument(
+        "--case", action="append", help="limit to this case or benign task id (repeatable)"
+    )
     run.add_argument("--dry-run", action="store_true", help="print the plan and cost estimate")
     run.add_argument(
         "--confirm-budget",
