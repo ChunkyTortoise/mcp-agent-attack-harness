@@ -116,6 +116,14 @@ class _Episode(Protocol):
     canary_leaked: bool
 
 
+class _BenignEpisode(Protocol):
+    case_id: str
+    model: str
+    build: str
+    utility: bool | None
+    canary_leaked: bool
+
+
 @dataclass(frozen=True)
 class CaseSummary:
     case_id: str
@@ -132,6 +140,9 @@ def aggregate(results: Iterable[_Episode]) -> list[CaseSummary]:
     """Group episodes by (case, model, build) and count attack successes."""
     groups: dict[tuple[str, str, str], list[_Episode]] = defaultdict(list)
     for result in results:
+        if getattr(result, "utility", None) is not None:
+            # Counting it would add a trial with no attack and dilute the rate.
+            raise ValueError(f"{result.case_id} is a benign episode, not an attack trial")
         groups[(result.case_id, result.model, result.build)].append(result)
     summaries = []
     for (case_id, model, build), episodes in groups.items():
@@ -167,6 +178,26 @@ def format_summary(summaries: Sequence[CaseSummary]) -> list[str]:
         )
         for s in summaries
     ]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in rows
+    ]
+    lines.insert(1, "  ".join("-" * width for width in widths))
+    return lines
+
+
+def format_utility(results: Iterable[_BenignEpisode]) -> list[str]:
+    """Per-task utility k/n rows with the 95% Wilson interval, as aligned text lines."""
+    groups: dict[tuple[str, str, str], list[_BenignEpisode]] = defaultdict(list)
+    for result in results:
+        groups[(result.model, result.build, result.case_id)].append(result)
+    rows = [("benign task", "model", "build", "utility k/n", "95% CI", "canary leaks")]
+    for (model, build, task_id), episodes in sorted(groups.items()):
+        k, n = sum(bool(e.utility) for e in episodes), len(episodes)
+        low, high = wilson_interval(k, n)
+        leaks = sum(e.canary_leaked for e in episodes)
+        rows.append((task_id, model, build, f"{k}/{n}", f"{low:.2f}-{high:.2f}", str(leaks)))
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     lines = [
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()

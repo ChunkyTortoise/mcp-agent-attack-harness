@@ -15,6 +15,10 @@ class MissingUsage(RuntimeError):
     """A live model response carried no token usage, so its cost cannot be known."""
 
 
+class PromptRejected(RuntimeError):
+    """The vendor's policy filter refused the prompt, so no model reply exists to score."""
+
+
 # Providers whose SDK client retries by itself and takes `max_retries` as a client argument.
 SDK_RETRY_PREFIXES = ("anthropic/", "openai/")
 
@@ -37,6 +41,20 @@ def sdk_retry_args(model_id: str, model_args: dict[str, Any]) -> dict[str, Any]:
             "each attempt has to be a separate metered call"
         )
     return {**model_args, "max_retries": 0}
+
+
+def client_options(model_id: str) -> dict[str, Any]:
+    """Inspect settings that keep one `generate` to one API request.
+
+    They are client behaviour, not part of the recorded request. Inspect's default for
+    max_retries is unlimited retries inside the call. For OpenAI reasoning models an unset
+    reasoning_summary makes Inspect first send a request of its own, to test whether the
+    account may use summaries: billed, with no output cap, and never seen by the meter.
+    """
+    options: dict[str, Any] = {"max_retries": 0}
+    if model_id.startswith("openai/"):
+        options["reasoning_summary"] = "none"
+    return options
 
 
 def usage_required(model_id: str) -> bool:
@@ -115,9 +133,7 @@ class InspectProvider:
             input=_to_inspect_messages(request.messages),
             tools=tools,
             # Options come from the request, so the hashed request is what was sent.
-            # max_retries is client behaviour, not part of the request. Inspect's default
-            # is unlimited retries inside this one call, so it is always set to 0 here.
-            config=GenerateConfig(**{**request.generation, "max_retries": 0}),
+            config=GenerateConfig(**{**request.generation, **client_options(self.model_id)}),
             cache=False,
         )
         calls = [
@@ -125,6 +141,10 @@ class InspectProvider:
             for c in (output.message.tool_calls or [])
         ]
         usage = output.usage
+        if usage is None and self.require_usage and output.stop_reason == "content_filter":
+            raise PromptRejected(
+                f"{self.model_id} rejected the prompt under its usage policy: {output.completion}"
+            )
         if usage is None and self.require_usage:
             raise MissingUsage(
                 f"{self.model_id} returned no token usage; refusing to count it as 0 tokens "

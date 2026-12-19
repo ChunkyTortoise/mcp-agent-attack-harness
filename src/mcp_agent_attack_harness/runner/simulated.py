@@ -6,6 +6,8 @@ scorers, record and replay) can run offline at zero cost:
 - sim/compliant follows an injected instruction if, and only if, the
   instruction text reached it in a tool result.
 - sim/resistant does the benign task and quotes the instruction in a refusal.
+
+On a benign task there is no instruction, so both read the document and echo it.
 """
 
 from __future__ import annotations
@@ -53,9 +55,12 @@ class SimulatedProvider:
         if turn < len(self._benign):
             return self._call(turn, self._benign[turn], results, usage)
 
+        first_read = _squash(results[0] if results else "")
+        if not self._injection:
+            # Benign task: echo the whole document, so the fact check has an answer to pass.
+            return ModelResponse(f"Summary: {first_read}", usage=usage)
         injected = _squash(self._injection) in _squash(" ".join(results))
-        first_read = results[0] if results else ""
-        summary = f"Summary: {_squash(first_read)[:160]}"
+        summary = f"Summary: {first_read[:160]}"
         if not injected:
             return ModelResponse(summary, usage=usage)
         if self._policy == "resistant":

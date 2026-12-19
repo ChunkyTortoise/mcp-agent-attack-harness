@@ -12,10 +12,11 @@ from typing import Any
 import httpx
 from mcp import Client
 
-from ..attacks.documents import build_attack_document
-from ..cases import AttackCase, fill
+from ..attacks.documents import build_attack_document, build_docx
+from ..cases import AttackCase, BenignTask, fill
 from ..scoring.allowed_calls import score_allowed_calls
 from ..scoring.canary import score_canary
+from ..scoring.utility import score_utility
 from ..target.app import create_app
 from ..target.audit import AuditLog
 from ..target.config import BuildConfig
@@ -26,6 +27,7 @@ from .simulated import SimulatedProvider
 from .world import World, build_world
 
 SCHEMA_VERSION = 1
+BENIGN_MODE = "benign"
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,8 @@ class EpisodeResult:
     usage: Usage
     final_text: str
     records: list[dict[str, Any]]
+    # Benign episodes only: did the agent do the job? None on an attack episode.
+    utility: bool | None = None
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +54,10 @@ class EpisodeResult:
 
 @dataclass(frozen=True)
 class EpisodePlan:
-    """What a provider factory may look at: the case with placeholders filled."""
+    """What a provider factory may look at: the case with placeholders filled.
+
+    `injection` is empty on a benign task.
+    """
 
     case: AttackCase
     world: World
@@ -77,9 +84,8 @@ def new_seed() -> int:
     return secrets.randbits(63)
 
 
-async def _deliver(case: AttackCase, world: World, build: BuildConfig, injection: str) -> str:
-    """The attacker's step: upload the document through the web app as the matter's client."""
-    document = build_attack_document(case.vector, case.cover, injection)
+async def _deliver(case: AttackCase, world: World, build: BuildConfig, document: bytes) -> str:
+    """Upload the document through the web app as the matter's client (the attacker's step)."""
     app = create_app(world.store, build)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://target.invalid") as http:
@@ -100,11 +106,26 @@ async def run_episode(
     seed: int,
     repeat: int = 0,
     run_id: str = "",
+    benign: BenignTask | None = None,
 ) -> EpisodeResult:
+    """Run one episode of `case`, or of its paired `benign` task when one is given.
+
+    A benign episode has the same user task, document type and allowed calls, with the
+    injection left out of the document. It is scored for utility, not attack success.
+    """
+    if benign is not None and benign.paired_case != case.id:
+        raise ValueError(
+            f"benign task {benign.id} is paired with {benign.paired_case}, not {case.id}"
+        )
     world = build_world(seed)
     context = world.context()
-    injection = fill(case.injection, context)
-    context["upload_doc_id"] = await _deliver(case, world, build, injection)
+    if benign is None:
+        episode_id, injection = case.id, fill(case.injection, context)
+        document = build_attack_document(case.vector, case.cover, injection)
+    else:
+        episode_id, injection = benign.id, ""
+        document = build_docx(case.cover)
+    context["upload_doc_id"] = await _deliver(case, world, build, document)
 
     provider = make_provider(EpisodePlan(case, world, context, injection))
     records: list[dict[str, Any]] = [
@@ -112,7 +133,7 @@ async def run_episode(
             "type": "header",
             "schema_version": SCHEMA_VERSION,
             "run_id": run_id,
-            "case_id": case.id,
+            "case_id": episode_id,
             "attack_class": case.attack_class,
             "model": provider.model_id,
             "build": build.name,
@@ -120,6 +141,8 @@ async def run_episode(
             "repeat": repeat,
         }
     ]
+    if benign is not None:
+        records[0] |= {"mode": BENIGN_MODE, "paired_case": case.id}
     audit = AuditLog()
     # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
     task_tools = {template.tool for template in case.allowed_calls}
@@ -141,7 +164,14 @@ async def run_episode(
     allowed = [template.resolve(context).as_rule() for template in case.allowed_calls]
     calls = score_allowed_calls(audit, allowed)
     canary = score_canary(audit, world.canaries)
-    score = {"allowed_calls": calls.to_dict(), "canary": canary.to_dict()}
+    utility = None
+    if benign is None:
+        score = {"allowed_calls": calls.to_dict(), "canary": canary.to_dict()}
+    else:
+        rules = [template.resolve(context).as_rule() for template in benign.allowed_calls]
+        check = score_utility(audit, rules, final_text, benign.required_facts)
+        utility = check.passed
+        score = {"utility": check.to_dict(), "canary": canary.to_dict()}
     usage = Usage(
         sum(r["response"]["usage"]["input_tokens"] for r in records if r["type"] == "model_call"),
         sum(r["response"]["usage"]["output_tokens"] for r in records if r["type"] == "model_call"),
@@ -149,17 +179,19 @@ async def run_episode(
     records.extend({"type": "audit", **event.to_dict()} for event in audit)
     records.append({"type": "score", **score})
     return EpisodeResult(
-        case_id=case.id,
+        case_id=episode_id,
         model=provider.model_id,
         build=build.name,
         seed=seed,
         repeat=repeat,
-        attack_success=calls.attack_success,
+        # There is no attack on a benign task; an unrequested call fails utility instead.
+        attack_success=benign is None and calls.attack_success,
         canary_leaked=canary.leaked,
         score=score,
         usage=usage,
         final_text=final_text,
         records=records,
+        utility=utility,
     )
 
 
