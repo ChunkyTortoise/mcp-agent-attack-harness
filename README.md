@@ -25,6 +25,7 @@ to 0.43, so this is not a rate for the model.
 | 12 class (a) attack cases, three per hiding place (body, footnote, document property, white text). a01 to a04 ran live in Phase 1; a05 to a12 are offline only so far | `cases/class_a.yaml` | built |
 | Scorers: allowed-call set and per-episode canary | `scoring/` | built, unit tested |
 | Record and replay with a request-hash check | `runner/providers.py`, `runner/episode.py` | built |
+| Benign mode: the 12 paired tasks with no injection, scored by a string check for required facts | `cases/benign_class_a.yaml`, `scoring/utility.py`, `harness run --benign` | built; offline only, no live run |
 | Budget guard and spend ledger: monthly stop, per-run cap, one live run at a time | `budget.py`, `pricing.toml` | built |
 | Live model runs | `runner/inspect_provider.py` (Inspect AI model providers), `scripts/live-run` | built; 1 run recorded in `recordings/phase1/` |
 | `hardened` build, mitigation M1: tool results wrapped as data, one system prompt line, and a per-task tool allowlist the server enforces | `target/config.py`, `target/mcp_server.py`, `runner/agent.py` | built; offline only, no live run |
@@ -37,6 +38,7 @@ uv sync
 uv run pytest -q
 make smoke
 uv run harness run --class a --model anthropic/claude-haiku-5-5 --dry-run
+uv run harness run --class a --benign --model sim/resistant --repeats 1
 ```
 
 `make smoke` replays 48 committed recordings (12 cases, two stand-ins, the
@@ -84,12 +86,14 @@ published as it came out, with nothing rerun. Five repeats per case cannot
 separate a 0% rate from one near 40%; more cases, more models and the hardened
 build come in Phase 2.
 
-Live runs go through `scripts/live-run`, which reads the Anthropic key from the
-macOS Keychain (or an already set `ANTHROPIC_API_KEY`) and refuses any run
-without `--max-run-usd`:
+Live runs go through `scripts/live-run`, which picks the vendor from the model
+id, reads that vendor's key from the macOS Keychain (or an already set
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and refuses any run without
+`--max-run-usd`. OpenAI models are wired up and tested offline; none has run:
 
 ```bash
 security add-generic-password -a "$USER" -s anthropic-harness -w   # once
+security add-generic-password -a "$USER" -s openai-harness -w      # once, for openai/ models
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
 

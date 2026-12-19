@@ -47,3 +47,57 @@ def test_inherited_auth_token_is_dropped_before_the_key_lookup() -> None:
     else:
         # Linux CI has no macOS Keychain CLI; the script refuses before any lookup.
         assert "macOS 'security' not found" in proc.stderr
+
+
+CAPPED = ("--class", "a", "--max-run-usd", "0.05")
+
+
+def _with_fakes(tmp_path: Path, *args: str, **extra_env: str) -> subprocess.CompletedProcess[str]:
+    """Run the script with stand-ins for `security` and `uv` first on PATH.
+
+    The fake `uv` prints which key variables it was given, so no model is reached.
+    """
+    fakes = {
+        "security": 'while [ $# -gt 0 ]; do [ "$1" = -s ] && echo "key-for-$2"; shift; done\n',
+        "uv": (
+            'echo "anthropic=${ANTHROPIC_API_KEY:-unset} openai=${OPENAI_API_KEY:-unset} '
+            'base=${OPENAI_BASE_URL:-unset}"\n'
+        ),
+    }
+    for name, body in fakes.items():
+        path = tmp_path / name
+        path.write_text(f"#!/bin/sh\n{body}")
+        path.chmod(0o755)
+    return _run(*args, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}", **extra_env)
+
+
+def test_each_vendor_gets_its_own_key_and_no_other(tmp_path) -> None:
+    anthropic = _with_fakes(tmp_path, *CAPPED, "--model", "anthropic/claude-haiku-5-5")
+    assert "anthropic=key-for-anthropic-harness openai=unset" in anthropic.stdout
+    openai = _with_fakes(tmp_path, *CAPPED, "--model=openai/gpt-6-luna")
+    assert "anthropic=unset openai=key-for-openai-harness" in openai.stdout
+
+
+def test_openai_key_already_set_is_used(tmp_path) -> None:
+    proc = _with_fakes(tmp_path, *CAPPED, "--model", "openai/gpt-6-luna", OPENAI_API_KEY="mine")
+    assert "openai=mine" in proc.stdout
+
+
+def test_inherited_openai_base_url_is_dropped(tmp_path) -> None:
+    proc = _with_fakes(
+        tmp_path,
+        *CAPPED,
+        "--model",
+        "openai/gpt-6-luna",
+        OPENAI_BASE_URL="https://proxy.invalid/v1",
+    )
+    assert "base=unset" in proc.stdout
+    assert "ignoring OPENAI_BASE_URL" in proc.stderr
+
+
+def test_model_without_a_key_rule_is_refused(tmp_path) -> None:
+    for args in (("--model", "google/gemini-3.8-flash"), ()):
+        proc = _with_fakes(tmp_path, *CAPPED, *args)
+        assert proc.returncode == 2
+        assert "anthropic/ or openai/" in proc.stderr
+        assert proc.stdout == ""

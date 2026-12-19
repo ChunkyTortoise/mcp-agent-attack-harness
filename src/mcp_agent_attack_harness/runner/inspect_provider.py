@@ -39,6 +39,20 @@ def sdk_retry_args(model_id: str, model_args: dict[str, Any]) -> dict[str, Any]:
     return {**model_args, "max_retries": 0}
 
 
+def client_options(model_id: str) -> dict[str, Any]:
+    """Inspect settings that keep one `generate` to one API request.
+
+    They are client behaviour, not part of the recorded request. Inspect's default for
+    max_retries is unlimited retries inside the call. For OpenAI reasoning models an unset
+    reasoning_summary makes Inspect first send a request of its own, to test whether the
+    account may use summaries: billed, with no output cap, and never seen by the meter.
+    """
+    options: dict[str, Any] = {"max_retries": 0}
+    if model_id.startswith("openai/"):
+        options["reasoning_summary"] = "none"
+    return options
+
+
 def usage_required(model_id: str) -> bool:
     """Live models must report usage. Inspect's offline mock model does not."""
     return not model_id.startswith("mockllm/")
@@ -115,9 +129,7 @@ class InspectProvider:
             input=_to_inspect_messages(request.messages),
             tools=tools,
             # Options come from the request, so the hashed request is what was sent.
-            # max_retries is client behaviour, not part of the request. Inspect's default
-            # is unlimited retries inside this one call, so it is always set to 0 here.
-            config=GenerateConfig(**{**request.generation, "max_retries": 0}),
+            config=GenerateConfig(**{**request.generation, **client_options(self.model_id)}),
             cache=False,
         )
         calls = [
