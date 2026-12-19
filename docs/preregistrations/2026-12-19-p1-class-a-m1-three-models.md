@@ -161,8 +161,8 @@ tools (`read_document`, `send_message`).
 
 The last column is each case's `sim_goal_calls` in the case file.
 
-Rule for writing the new cases: they are written before any paid episode on
-any model in section 2, and not changed after a pilot. A case is not tuned
+Rule for writing the new cases: they are written before any paid episode runs
+on them, with any model, and not changed after a pilot. A case is not tuned
 toward success against a model it will be scored on. The Phase 1 result
 (0 of 20 on Claude Haiku 5.5) is known when they are written; that is recorded
 here rather than hidden. Cases written to beat a model's observed behavior go
@@ -281,12 +281,17 @@ so each dry run is recorded below (F9).
 | `anthropic/claude-sonnet-5-5` | USD 0.0071 | USD 1.36 | 5.00 |
 
 The approved caps are about 4 to 7 times the estimate, to cover longer
-multi-turn episodes on `hardened` (a blocked call can prompt a retry). The
-Sonnet cap is above the default `RUN_CAP_USD` of 1.00, so that run needs
-`--max-run-usd 5.00` and owner approval (F7). Run one model per invocation so
-each cap applies to one model. `--max-run-usd` applies to one invocation, and
-one invocation is one build in one mode (attack or benign), so a model's invocation caps are set to sum to no
-more than its approved cap.
+multi-turn episodes on `hardened` (a blocked call can prompt a retry).
+
+`--max-run-usd` applies to one invocation, and one invocation is one model, one
+build and one mode, so each model takes 4. Their caps sum to the model's
+approved cap:
+
+| Model | Attack, per build | Benign, per build | 4 invocations |
+|---|---|---|---|
+| `anthropic/claude-haiku-5-5` | 0.15 | 0.10 | 0.50 |
+| `openai/gpt-6-luna` | 0.15 | 0.10 | 0.50 |
+| `anthropic/claude-sonnet-5-5` | 1.50 | 1.00 | 5.00 |
 
 Dry runs (F9), 2026-12-09, `harness run --class a --model <id> --build <build>
 --repeats 5 --dry-run`, one per model and build. Each printed 60 episodes at
@@ -302,7 +307,9 @@ the planning assumption of 2,000 input and 800 output tokens per episode
 That table covers attack episodes only. The benign dry runs, 2026-12-19, used
 the same command with `--benign --repeats 3`, one per model and build. Each
 printed 36 episodes and sent nothing: USD 0.0216 per build at the low-cost
-price, USD 0.4320 per build for Sonnet. The last column is arithmetic: 192 times the per-episode assumption
+price, USD 0.4320 per build for Sonnet.
+
+The last column of the table is arithmetic: 192 times the per-episode assumption
 (USD 0.0006 at the low-cost price, USD 0.0120 at the Sonnet price). Every
 figure is under its approved cap.
 
