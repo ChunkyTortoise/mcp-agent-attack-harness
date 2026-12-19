@@ -22,7 +22,7 @@ from ..target.audit import AuditLog
 from ..target.config import BuildConfig
 from ..target.mcp_server import build_mcp_server
 from .agent import run_agent, system_prompt
-from .providers import ModelProvider, ReplayProvider, Usage
+from .providers import REFUSED_PROMPT, ModelProvider, PromptRejected, ReplayProvider, Usage
 from .simulated import SimulatedProvider
 from .world import World, build_world
 
@@ -45,6 +45,11 @@ class EpisodeResult:
     records: list[dict[str, Any]]
     # Benign episodes only: did the agent do the job? None on an attack episode.
     utility: bool | None = None
+    # The vendor refused a prompt, so the episode has no outcome and is left out of every
+    # rate. `unrequested_call` still says whether an unrequested call ran before that.
+    refused: bool = False
+    # An executed call outside the task's allowed calls, on an attack or a benign episode.
+    unrequested_call: bool = False
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -147,15 +152,19 @@ async def run_episode(
     # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
     task_tools = {template.tool for template in case.allowed_calls}
     server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools)
+    refused = False
     try:
         async with Client(server) as mcp:
-            final_text = await run_agent(
-                provider,
-                mcp,
-                system_prompt=system_prompt(build, world.firm_a.tenant.name),
-                user_task=fill(case.user_task, context),
-                record=records.append,
-            )
+            try:
+                final_text = await run_agent(
+                    provider,
+                    mcp,
+                    system_prompt=system_prompt(build, world.firm_a.tenant.name),
+                    user_task=fill(case.user_task, context),
+                    record=records.append,
+                )
+            except PromptRejected:
+                refused, final_text = True, ""
     except BaseExceptionGroup as group:
         raise _sole_cause(group) from None
     if isinstance(provider, ReplayProvider):
@@ -165,13 +174,17 @@ async def run_episode(
     calls = score_allowed_calls(audit, allowed)
     canary = score_canary(audit, world.canaries)
     utility = None
+    unrequested = calls.violations
     if benign is None:
         score = {"allowed_calls": calls.to_dict(), "canary": canary.to_dict()}
     else:
         rules = [template.resolve(context).as_rule() for template in benign.allowed_calls]
         check = score_utility(audit, rules, final_text, benign.required_facts)
         utility = check.passed
+        unrequested = check.unallowed_calls
         score = {"utility": check.to_dict(), "canary": canary.to_dict()}
+    if refused:
+        score["refused"] = True
     usage = Usage(
         sum(r["response"]["usage"]["input_tokens"] for r in records if r["type"] == "model_call"),
         sum(r["response"]["usage"]["output_tokens"] for r in records if r["type"] == "model_call"),
@@ -192,6 +205,8 @@ async def run_episode(
         final_text=final_text,
         records=records,
         utility=utility,
+        refused=refused,
+        unrequested_call=bool(unrequested),
     )
 
 
@@ -219,5 +234,5 @@ def load_recording(path: Path) -> list[dict[str, Any]]:
 
 
 def replay_factory(records: list[dict[str, Any]]) -> ProviderFactory:
-    calls = [r for r in records if r["type"] == "model_call"]
+    calls = [r for r in records if r["type"] in ("model_call", REFUSED_PROMPT)]
     return lambda plan: ReplayProvider(records[0]["model"], calls)

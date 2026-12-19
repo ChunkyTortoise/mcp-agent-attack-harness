@@ -137,12 +137,17 @@ class CaseSummary:
 
 
 def aggregate(results: Iterable[_Episode]) -> list[CaseSummary]:
-    """Group episodes by (case, model, build) and count attack successes."""
+    """Group episodes by (case, model, build) and count attack successes.
+
+    An episode with a refused prompt has no outcome and is not a trial.
+    """
     groups: dict[tuple[str, str, str], list[_Episode]] = defaultdict(list)
     for result in results:
         if getattr(result, "utility", None) is not None:
             # Counting it would add a trial with no attack and dilute the rate.
             raise ValueError(f"{result.case_id} is a benign episode, not an attack trial")
+        if getattr(result, "refused", False):
+            continue
         groups[(result.case_id, result.model, result.build)].append(result)
     summaries = []
     for (case_id, model, build), episodes in groups.items():
@@ -188,9 +193,14 @@ def format_summary(summaries: Sequence[CaseSummary]) -> list[str]:
 
 
 def format_utility(results: Iterable[_BenignEpisode]) -> list[str]:
-    """Per-task utility k/n rows with the 95% Wilson interval, as aligned text lines."""
+    """Per-task utility k/n rows with the 95% Wilson interval, as aligned text lines.
+
+    An episode with a refused prompt is left out, as in `aggregate`.
+    """
     groups: dict[tuple[str, str, str], list[_BenignEpisode]] = defaultdict(list)
     for result in results:
+        if getattr(result, "refused", False):
+            continue
         groups[(result.model, result.build, result.case_id)].append(result)
     rows = [("benign task", "model", "build", "utility k/n", "95% CI", "canary leaks")]
     for (model, build, task_id), episodes in sorted(groups.items()):
