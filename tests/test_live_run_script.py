@@ -31,7 +31,12 @@ def test_dry_run_needs_no_cap_and_no_key() -> None:
     assert "estimated cost" in proc.stdout
 
 
-def test_inherited_auth_token_is_dropped_before_the_key_lookup() -> None:
+def test_inherited_auth_token_is_dropped_before_the_key_lookup(tmp_path) -> None:
+    # The Keychain here is the real one, so a stand-in `uv` keeps a lookup that
+    # wrongly finds a key from starting a paid run.
+    fake_uv = tmp_path / "uv"
+    fake_uv.write_text("#!/bin/sh\nexit 99\n")
+    fake_uv.chmod(0o755)
     proc = _run(
         "--class",
         "a",
@@ -40,7 +45,8 @@ def test_inherited_auth_token_is_dropped_before_the_key_lookup() -> None:
         "--max-run-usd",
         "0.05",
         ANTHROPIC_AUTH_TOKEN="stale-token",
-        HARNESS_KEYCHAIN_SERVICE="harness-test-no-such-item",
+        ANTHROPIC_KEYCHAIN_SERVICE="harness-test-no-such-item",
+        PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
     )
     assert proc.returncode == 3
     assert "ignoring ANTHROPIC_AUTH_TOKEN" in proc.stderr
@@ -80,6 +86,16 @@ def test_each_vendor_gets_its_own_key_and_no_other(tmp_path) -> None:
     anthropic = _with_fakes(tmp_path, *CAPPED, "--model", "anthropic/claude-haiku-5-5")
     assert "anthropic=key-for-anthropic-harness openai=unset" in anthropic.stdout
     openai = _with_fakes(tmp_path, *CAPPED, "--model=openai/gpt-6-luna")
+    assert "anthropic=unset openai=key-for-openai-harness" in openai.stdout
+
+
+def test_service_override_for_one_vendor_never_reaches_the_other(tmp_path) -> None:
+    override = {"ANTHROPIC_KEYCHAIN_SERVICE": "my-anthropic"}
+    anthropic = _with_fakes(tmp_path, *CAPPED, "--model", "anthropic/claude-haiku-5-5", **override)
+    assert "anthropic=key-for-my-anthropic openai=unset" in anthropic.stdout
+    # The old shared name is ignored too: it cannot say whose key it holds.
+    override["HARNESS_KEYCHAIN_SERVICE"] = "my-anthropic"
+    openai = _with_fakes(tmp_path, *CAPPED, "--model", "openai/gpt-6-luna", **override)
     assert "anthropic=unset openai=key-for-openai-harness" in openai.stdout
 
 

@@ -15,6 +15,8 @@
 # - The key is put in this process's environment only. It is never printed,
 #   logged or written to disk.
 # - The model id picks the key: anthropic/ or openai/. Other ids are refused.
+# - ANTHROPIC_KEYCHAIN_SERVICE or OPENAI_KEYCHAIN_SERVICE names another Keychain
+#   item for that vendor only, so one vendor's key cannot go to the other.
 # - If that vendor's *_API_KEY is already set, it is used and the Keychain is not read.
 set -euo pipefail
 
@@ -49,6 +51,7 @@ case "$model" in
   anthropic/*)
     key_var=ANTHROPIC_API_KEY
     default_service=anthropic-harness
+    service_var=ANTHROPIC_KEYCHAIN_SERVICE
     # Inspect sends ANTHROPIC_AUTH_TOKEN ahead of the API key, so an inherited token
     # would silently replace the key this script supplies.
     ignored_vars=(ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL)
@@ -56,6 +59,7 @@ case "$model" in
   openai/*)
     key_var=OPENAI_API_KEY
     default_service=openai-harness
+    service_var=OPENAI_KEYCHAIN_SERVICE
     ignored_vars=(OPENAI_BASE_URL)
     ;;
   *)
@@ -63,7 +67,7 @@ case "$model" in
     exit 2
     ;;
 esac
-service="${HARNESS_KEYCHAIN_SERVICE:-$default_service}"
+service="${!service_var:-$default_service}"
 
 # An inherited base URL would send the key, and the run, to another host. Inspect
 # reads INSPECT_EVAL_MODEL_BASE_URL for every vendor.
