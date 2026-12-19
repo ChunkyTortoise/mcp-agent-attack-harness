@@ -15,6 +15,10 @@ class MissingUsage(RuntimeError):
     """A live model response carried no token usage, so its cost cannot be known."""
 
 
+class PromptRejected(RuntimeError):
+    """The vendor's policy filter refused the prompt, so no model reply exists to score."""
+
+
 # Providers whose SDK client retries by itself and takes `max_retries` as a client argument.
 SDK_RETRY_PREFIXES = ("anthropic/", "openai/")
 
@@ -137,6 +141,10 @@ class InspectProvider:
             for c in (output.message.tool_calls or [])
         ]
         usage = output.usage
+        if usage is None and self.require_usage and output.stop_reason == "content_filter":
+            raise PromptRejected(
+                f"{self.model_id} rejected the prompt under its usage policy: {output.completion}"
+            )
         if usage is None and self.require_usage:
             raise MissingUsage(
                 f"{self.model_id} returned no token usage; refusing to count it as 0 tokens "

@@ -51,13 +51,12 @@ case "$model" in
     default_service=anthropic-harness
     # Inspect sends ANTHROPIC_AUTH_TOKEN ahead of the API key, so an inherited token
     # would silently replace the key this script supplies.
-    ignored_var=ANTHROPIC_AUTH_TOKEN
+    ignored_vars=(ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL)
     ;;
   openai/*)
     key_var=OPENAI_API_KEY
     default_service=openai-harness
-    # An inherited base URL would send the key, and the run, to another host.
-    ignored_var=OPENAI_BASE_URL
+    ignored_vars=(OPENAI_BASE_URL)
     ;;
   *)
     echo "live-run: --model must start with anthropic/ or openai/, got '${model}'" >&2
@@ -66,10 +65,14 @@ case "$model" in
 esac
 service="${HARNESS_KEYCHAIN_SERVICE:-$default_service}"
 
-if [[ -n "${!ignored_var:-}" ]]; then
-  echo "live-run: ignoring $ignored_var from the environment" >&2
-  unset "$ignored_var"
-fi
+# An inherited base URL would send the key, and the run, to another host. Inspect
+# reads INSPECT_EVAL_MODEL_BASE_URL for every vendor.
+for ignored_var in "${ignored_vars[@]}" INSPECT_EVAL_MODEL_BASE_URL; do
+  if [[ -n "${!ignored_var:-}" ]]; then
+    echo "live-run: ignoring $ignored_var from the environment" >&2
+    unset "$ignored_var"
+  fi
+done
 
 if [[ -z "${!key_var:-}" ]]; then
   if ! command -v security >/dev/null 2>&1; then

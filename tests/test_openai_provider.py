@@ -8,7 +8,8 @@ import pytest
 from mcp_agent_attack_harness.cases import load_cases
 from mcp_agent_attack_harness.cli import main
 from mcp_agent_attack_harness.runner.episode import run_episode
-from mcp_agent_attack_harness.runner.inspect_provider import InspectProvider
+from mcp_agent_attack_harness.runner.inspect_provider import InspectProvider, PromptRejected
+from mcp_agent_attack_harness.runner.providers import ModelRequest
 from mcp_agent_attack_harness.target.config import VULNERABLE
 
 MODEL = "openai/gpt-6-luna"
@@ -155,3 +156,14 @@ def test_rejected_openai_key_is_one_refusal_line(tmp_path, capsys, monkeypatch):
     err = capsys.readouterr().err.strip().splitlines()
     assert len(err) == 1
     assert err[0].startswith("refused: the API rejected the key (HTTP 401)")
+
+
+async def test_prompt_rejected_by_openai_policy_names_the_refusal():
+    """Inspect turns this 400 into a reply with no usage; it is not a missing-usage fault."""
+    error = {"message": "Invalid prompt: flagged", "type": "invalid_request_error"}
+    reply = httpx.Response(400, json={"error": {**error, "param": None, "code": "invalid_prompt"}})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: reply))
+    provider = InspectProvider(MODEL, http_client=client)
+    request = ModelRequest(MODEL, [{"role": "user", "content": "x"}], [], {"max_tokens": 64})
+    with pytest.raises(PromptRejected, match="Invalid prompt: flagged"):
+        await provider.generate(request)

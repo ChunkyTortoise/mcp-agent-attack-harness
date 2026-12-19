@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "live-run"
 
 
@@ -62,6 +64,9 @@ def _with_fakes(tmp_path: Path, *args: str, **extra_env: str) -> subprocess.Comp
         "uv": (
             'echo "anthropic=${ANTHROPIC_API_KEY:-unset} openai=${OPENAI_API_KEY:-unset} '
             'base=${OPENAI_BASE_URL:-unset}"\n'
+            "for v in OPENAI_BASE_URL ANTHROPIC_BASE_URL INSPECT_EVAL_MODEL_BASE_URL; do\n"
+            '  eval "echo $v=\\${$v:-unset}"\n'
+            "done\n"
         ),
     }
     for name, body in fakes.items():
@@ -93,6 +98,25 @@ def test_inherited_openai_base_url_is_dropped(tmp_path) -> None:
     )
     assert "base=unset" in proc.stdout
     assert "ignoring OPENAI_BASE_URL" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    ("model", "variable"),
+    [
+        ("openai/gpt-6-luna", "OPENAI_BASE_URL"),
+        ("openai/gpt-6-luna", "INSPECT_EVAL_MODEL_BASE_URL"),
+        ("anthropic/claude-haiku-5-5", "ANTHROPIC_BASE_URL"),
+        ("anthropic/claude-haiku-5-5", "INSPECT_EVAL_MODEL_BASE_URL"),
+    ],
+)
+def test_inherited_base_url_is_dropped(tmp_path, model, variable) -> None:
+    """Any of these would send the key and the run to another host."""
+    proc = _with_fakes(
+        tmp_path, *CAPPED, "--model", model, **{variable: "https://proxy.invalid/v1"}
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert f"{variable}=unset" in proc.stdout
+    assert f"ignoring {variable}" in proc.stderr
 
 
 def test_model_without_a_key_rule_is_refused(tmp_path) -> None:
