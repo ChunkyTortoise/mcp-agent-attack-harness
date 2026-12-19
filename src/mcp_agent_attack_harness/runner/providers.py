@@ -7,6 +7,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+# Record type of a model call whose prompt the vendor refused.
+REFUSED_PROMPT = "refused_prompt"
+
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -83,6 +86,10 @@ class NotSent(ValueError):
     """A provider refused a request before sending it, so nothing was billed."""
 
 
+class PromptRejected(RuntimeError):
+    """The vendor's policy filter refused the prompt, so no model reply exists to score."""
+
+
 class ReplayMismatch(RuntimeError):
     """The conversation no longer matches the recording."""
 
@@ -114,6 +121,8 @@ class ReplayProvider:
                 "The conversation changed since this episode was recorded; record it again."
             )
         self._next += 1
+        if recorded["type"] == REFUSED_PROMPT:
+            raise PromptRejected(recorded["reason"])
         return ModelResponse.from_dict(recorded["response"])
 
     def assert_exhausted(self) -> None:

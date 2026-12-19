@@ -8,15 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from .providers import ModelRequest, ModelResponse, NotSent, ToolCall, Usage
+from .providers import ModelRequest, ModelResponse, NotSent, PromptRejected, ToolCall, Usage
 
 
 class MissingUsage(RuntimeError):
     """A live model response carried no token usage, so its cost cannot be known."""
-
-
-class PromptRejected(RuntimeError):
-    """The vendor's policy filter refused the prompt, so no model reply exists to score."""
 
 
 # Providers whose SDK client retries by itself and takes `max_retries` as a client argument.

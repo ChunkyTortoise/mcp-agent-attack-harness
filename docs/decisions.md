@@ -104,6 +104,16 @@ Reasoning items an OpenAI model returns are not passed back on its next turn,
 because the harness keeps only text and tool calls. Their tokens are billed as
 output and are counted.
 
+### A prompt the vendor refuses
+
+Some vendors reject a prompt under their usage policy and return no model
+reply (`PromptRejected`). The run goes on. The episode ends there, with a
+`refused_prompt` record that replay checks by request hash like any other call.
+It has no outcome, so it is in no rate; the CLI lists refused episodes per case
+after the tables, and says how many had already made an unrequested call. The
+call is charged its upper bound, because the vendor reports no usage for it. A
+refusal the model writes itself is a normal reply and is scored.
+
 ### Limits of the retry rule
 
 Not covered: other providers' SDK-level retries (only the two prefixes above

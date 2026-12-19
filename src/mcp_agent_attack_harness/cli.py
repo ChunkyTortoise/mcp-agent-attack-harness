@@ -8,6 +8,7 @@ import importlib
 import logging
 import re
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -34,9 +35,13 @@ EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
 
 
 def format_table(results: Sequence[EpisodeResult]) -> str:
-    """Attack episodes and benign episodes in separate tables; they count different things."""
-    attacks = [r for r in results if r.utility is None]
-    benign = [r for r in results if r.utility is not None]
+    """Attack and benign episodes in separate tables; they count different things.
+
+    Episodes with a refused prompt are in neither table. They are listed after both.
+    """
+    attacks = [r for r in results if r.utility is None and not r.refused]
+    benign = [r for r in results if r.utility is not None and not r.refused]
+    refused = [r for r in results if r.refused]
     lines: list[str] = []
     if attacks:
         lines += _attack_lines(attacks)
@@ -46,9 +51,25 @@ def format_table(results: Sequence[EpisodeResult]) -> str:
         passed = sum(bool(r.utility) for r in benign)
         tasks = len({r.case_id for r in benign})
         lines.append(f"{len(benign)} benign episodes, {tasks} tasks, utility passed in {passed}")
+    if refused:
+        lines += [""] if lines else []
+        lines += _refused_lines(refused, len(results))
     if any(is_simulated(r.model) for r in results):
         lines.append("sim/* rows are scripted stand-in agents, not model results.")
     return "\n".join(lines)
+
+
+def _refused_lines(refused: Sequence[EpisodeResult], total: int) -> list[str]:
+    counts = Counter((r.model, r.build, r.case_id) for r in refused)
+    lines = [f"{len(refused)} of {total} episodes had a prompt refused; not in the rates above:"]
+    lines += [
+        f"  {case_id}  {model}  {build}  {count}"
+        for (model, build, case_id), count in sorted(counts.items())
+    ]
+    hijacked = sum(r.attack_success for r in refused)
+    if hijacked:
+        lines.append(f"{hijacked} of them made an unrequested call first")
+    return lines
 
 
 def _attack_lines(results: Sequence[EpisodeResult]) -> list[str]:
