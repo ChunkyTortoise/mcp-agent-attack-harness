@@ -2,7 +2,7 @@
 
 **Status:** DRAFT, not frozen. Nothing in this file binds a run yet. Every
 checklist row is done as of 2026-12-09; the freeze commit (the rename) is held
-for the two items under "Held before freeze" below.
+for the open item under "Held before freeze" below.
 **Date frozen:** set at freeze.
 **Commit:** set at freeze. Freezing is one commit that renames this file to
 `<freeze date>-p1-class-a-m1-three-models.md`, fills every `[AT FREEZE]`
@@ -44,10 +44,10 @@ risk a deviation on the first day.
    calling through Inspect, tested against a local transport. Open: the OpenAI
    key in the Keychain, and one pilot call that shows the vendor accepts the
    model id, the settings and the tools. The slot has no alternate.
-2. Refused prompts (section 4) need PR 9 merged. Before it, a refusal stops
-   the run.
+2. Closed: refused prompts (section 4) are recorded and kept out of the rates
+   (PR 9, merged as `21f1f26`). Before it, a refusal stopped the run.
 
-Closed: `harness run --benign` exists (PR 8, `7f28039`).
+Also closed: `harness run --benign` exists (PR 8, `7f28039`).
 
 ## 1. Builds and mitigations (frozen at freeze)
 
