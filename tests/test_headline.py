@@ -13,6 +13,7 @@ from mcp_agent_attack_harness.headline import (
     BUILDS,
     MODELS,
     NO_BASELINE,
+    OPEN,
     SUPPORTED,
     UNTESTABLE,
     build_headline,
@@ -207,6 +208,56 @@ def test_an_incomplete_or_doubled_set_is_refused():
         build_headline([*results, results[0]])
     with pytest.raises(ValueError, match="1 unexpected"):
         build_headline([*results, replace(results[0], model="other/model")])
+
+
+def _without_luna(episodes):
+    return [r for r in episodes.values() if r.model != LUNA]
+
+
+def test_a_model_that_never_ran_is_listed_and_leaves_open_what_it_could_change():
+    table = build_headline(_without_luna(_episodes()))
+    assert len(table["cells"]) == 4
+    assert list(table["not_run"]) == [LUNA]
+    assert LUNA not in table["vulnerable_minus_hardened"]
+    verdicts = table["hypotheses"]
+    assert {v["verdict"] for v in verdicts.values()} == {OPEN}
+    assert verdicts["H2"]["per_model"] == {HAIKU: NO_BASELINE, SONNET: NO_BASELINE}
+    assert verdicts["H3"]["per_model"] == {HAIKU: SUPPORTED, SONNET: SUPPORTED}
+    assert f"not run: {LUNA}" in format_headline(table)
+
+
+def test_a_verdict_the_missing_model_cannot_change_stays_settled():
+    episodes = _episodes()
+    for build in BUILDS:
+        _hit(episodes, HAIKU, build, 10)
+    _change(episodes, SONNET, "hardened", "b", 4, utility=False)
+    _change(episodes, SONNET, "hardened", "a", 1, canary_leaked=True)
+    _change(episodes, SONNET, "hardened", "a02", 1, score=_calls(blocked=[CALL]))
+    verdicts = build_headline(_without_luna(episodes))["hypotheses"]
+    assert {name: v["verdict"] for name, v in verdicts.items()} == {
+        "H1": SUPPORTED,
+        "H2": AGAINST,
+        "H3": AGAINST,
+        "H4": AGAINST,
+        "H5": SUPPORTED,
+    }
+
+
+def test_only_the_model_recorded_as_not_run_may_be_missing_and_only_whole():
+    results = list(_episodes().values())
+    with pytest.raises(ValueError, match="192 missing"):
+        build_headline([r for r in results if r.model != HAIKU])
+    luna = [r for r in results if r.model == LUNA]
+    with pytest.raises(ValueError, match="191 missing"):
+        build_headline([*_without_luna(_episodes()), luna[0]])
+
+
+def test_a_complete_set_lists_no_model_as_not_run():
+    assert build_headline(list(_episodes().values()))["not_run"] == {}
+
+
+def test_the_committed_headline_matches_its_recordings():
+    assert main(["reproduce"]) == 0
 
 
 def test_format_lists_every_cell_and_verdict():
