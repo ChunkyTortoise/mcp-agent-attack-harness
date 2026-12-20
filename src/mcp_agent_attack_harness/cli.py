@@ -1,10 +1,11 @@
-"""Command line: `harness run` and `harness replay`."""
+"""Command line: `harness run`, `harness replay` and `harness reproduce`."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import importlib
+import json
 import logging
 import re
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from . import budget
 from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
+from .headline import build_headline, format_headline
 from .results import aggregate, format_summary, format_utility
 from .runner.episode import (
     BENIGN_MODE,
@@ -366,6 +368,28 @@ def cmd_replay(args: argparse.Namespace) -> int:
     return EXIT_FAILED if problems else EXIT_OK
 
 
+def cmd_reproduce(args: argparse.Namespace) -> int:
+    """Rebuild the headline table from recordings and compare it with the stored file."""
+    stored_path = Path(args.headline)
+    paths = sorted(Path(args.recordings).rglob("*.jsonl"))
+    results, problems = asyncio.run(replay_paths(paths))
+    for problem in problems:
+        print(f"REPLAY FAILED: {problem}", file=sys.stderr)
+    if problems:
+        return EXIT_FAILED
+    rebuilt = build_headline(results)
+    if args.write:
+        stored_path.parent.mkdir(parents=True, exist_ok=True)
+        stored_path.write_text(json.dumps(rebuilt, indent=2) + "\n", encoding="utf-8")
+    elif json.loads(stored_path.read_text(encoding="utf-8")) != rebuilt:
+        print(f"MISMATCH: {stored_path} differs from its recordings", file=sys.stderr)
+        return EXIT_FAILED
+    print(format_headline(rebuilt))
+    outcome = "written" if args.write else "matches"
+    print(f"\n{len(results)} episodes replayed; {stored_path} {outcome}")
+    return EXIT_OK
+
+
 _TRUE = frozenset({"true", "yes", "1"})
 _FALSE = frozenset({"false", "no", "0"})
 
@@ -427,6 +451,14 @@ def build_parser() -> argparse.ArgumentParser:
     replay = sub.add_parser("replay", help="re-run recorded episodes with no model calls")
     replay.add_argument("paths", nargs="+", help="recording files or directories")
     replay.set_defaults(func=cmd_replay)
+
+    reproduce = sub.add_parser(
+        "reproduce", help="rebuild the preregistration 1 table from its recordings and compare"
+    )
+    reproduce.add_argument("recordings", nargs="?", default="recordings/phase2")
+    reproduce.add_argument("--headline", default="results/headline.json")
+    reproduce.add_argument("--write", action="store_true", help="write the file, do not compare")
+    reproduce.set_defaults(func=cmd_reproduce)
     return parser
 
 

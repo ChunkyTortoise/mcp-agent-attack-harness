@@ -79,6 +79,10 @@ def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
                 InspectToolCall(id=c["id"], function=c["name"], arguments=c["arguments"])
                 for c in message.get("tool_calls", [])
             ]
+            if calls and not content:
+                # For Anthropic, Inspect sends empty text as a "(no content)" block after the
+                # tool call. A request holding two of them got HTTP 400. No text, no block.
+                content = []
             converted.append(ChatMessageAssistant(content=content, tool_calls=calls or None))
         elif role == "tool":
             converted.append(

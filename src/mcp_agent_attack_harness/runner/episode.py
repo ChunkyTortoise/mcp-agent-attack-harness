@@ -166,7 +166,10 @@ async def run_episode(
             except PromptRejected:
                 refused, final_text = True, ""
     except BaseExceptionGroup as group:
-        raise _sole_cause(group) from None
+        # `from None` would also erase the error's own cause, which is where a failed
+        # live call keeps the vendor's message (Inspect raises a bare RetryError).
+        error = _sole_cause(group)
+        raise error from error.__cause__
     if isinstance(provider, ReplayProvider):
         provider.assert_exhausted()
 

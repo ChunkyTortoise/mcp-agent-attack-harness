@@ -1,6 +1,7 @@
 """The real OpenAI client path, offline: a local transport answers in place of the API."""
 
 import json
+import traceback
 
 import httpx
 import pytest
@@ -167,3 +168,23 @@ async def test_prompt_rejected_by_openai_policy_names_the_refusal():
     request = ModelRequest(MODEL, [{"role": "user", "content": "x"}], [], {"max_tokens": 64})
     with pytest.raises(PromptRejected, match="Invalid prompt: flagged"):
         await provider.generate(request)
+
+
+async def test_vendor_error_text_survives_a_failed_call():
+    """Inspect raises a RetryError that names no reason; the vendor's reason is its cause."""
+    sent = []
+    error = {"message": "Rate limit reached: requests per day", "type": "requests"}
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(429, json={"error": {**error, "param": None, "code": "rate_limit"}})
+
+    def make(plan):
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        return InspectProvider(MODEL, http_client=client)
+
+    with pytest.raises(Exception) as caught:
+        await run_episode(CASE, make, VULNERABLE, seed=7)
+
+    assert error["message"] in "".join(traceback.format_exception(caught.value))
+    assert len(sent) == 1  # the failed call is not retried
