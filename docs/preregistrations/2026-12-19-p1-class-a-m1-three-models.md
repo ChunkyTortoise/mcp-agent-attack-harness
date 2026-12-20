@@ -456,3 +456,20 @@ adaptive thinking is the server default for these models, so the setting in
 effect should be the one section 2 describes. It applied to the pilots and to
 the stopped run as well. It is recorded here and not changed. Results it
 touches: every cell of the two Claude models. Effort is not sent.
+
+### Run record: stopped run on `openai/gpt-6-luna`, 2026-12-19
+
+Not a deviation. Section 8 allows one restart of a failed run.
+
+- Run `20261220T010249Z-openai_gpt-6-luna` (`vulnerable`, attack) ended at
+  HTTP 429 on its 13th call. 6 of its 60 episodes had finished, with 0 attack
+  successes. It is not scored. Measured cost USD 0.00071, plus at most
+  USD 0.000639 for the failed call. The log did not keep the vendor's message.
+- One unscored call, approved by the owner, read the account's limits (run id
+  `20261220T010852Z-openai_gpt-6-luna-diagnostic`, USD 0.000031). It
+  succeeded. Headers: 50 requests, 30 remaining, full again in 9 h 7 min;
+  100,000 tokens. The reset time fits a window of about one day.
+- 30 requests were still open after the stop, so that limit does not explain
+  the 429. Its cause is not known.
+- The 192 episodes for this model need at least 384 calls, so they cannot run
+  under that limit. Nothing is restarted until it is raised.
