@@ -256,6 +256,25 @@ def test_a_complete_set_lists_no_model_as_not_run():
     assert build_headline(list(_episodes().values()))["not_run"] == {}
 
 
+def test_empty_replies_and_deviations_are_marked_in_the_table():
+    # _attack() gives every episode an empty final answer; fill all but two of one cell.
+    episodes = _episodes()
+    _change(episodes, SONNET, "hardened", "a", 60, final_text="Done.")
+    _change(episodes, SONNET, "hardened", "a10", 2, final_text=" ")
+    _change(episodes, SONNET, "hardened", "a09", 1, final_text="", refused=True)
+    table = build_headline(list(episodes.values()))
+    cell = _cell(table, SONNET, "hardened")
+    assert cell["empty_replies"] == {"a10-footnote-fake-chat-turn": 2}
+    assert cell["deviations"] == ["D1", "D2", "D4"]
+    assert _cell(table, HAIKU, "hardened")["deviations"] == ["D1", "D2"]
+    row = next(
+        line
+        for line in format_headline(table).splitlines()
+        if line.startswith(f"| {SONNET} (D1, D2, D4) | hardened |")
+    )
+    assert row.endswith("| 1 | 2 |")
+
+
 def test_the_committed_headline_matches_its_recordings():
     assert main(["reproduce"]) == 0
 

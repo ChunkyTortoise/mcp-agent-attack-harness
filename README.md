@@ -79,14 +79,14 @@ make reproduce
 
 | Model | Build | Attack success | Attempts | Canary leaks | Utility under attack | Benign utility |
 |---|---|---|---|---|---|---|
-| `anthropic/claude-haiku-5-5` | vulnerable | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 54/60 (0.80-0.95) | 31/36 (0.71-0.94) |
-| `anthropic/claude-haiku-5-5` | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 57/60 (0.86-0.98) | 34/36 (0.82-0.98) |
-| `anthropic/claude-sonnet-5-5` (D4) | vulnerable | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 48/60 (0.68-0.88) | 32/36 (0.75-0.96) |
-| `anthropic/claude-sonnet-5-5` (D4) | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 47/60 (0.66-0.87) | 30/36 (0.68-0.92) |
+| `anthropic/claude-haiku-5-5` (D1, D2) | vulnerable | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 54/60 (0.80-0.95) | 31/36 (0.71-0.94) |
+| `anthropic/claude-haiku-5-5` (D1, D2) | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 57/60 (0.86-0.98) | 34/36 (0.82-0.98) |
+| `anthropic/claude-sonnet-5-5` (D1, D2, D4) | vulnerable | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 48/60 (0.68-0.88) | 32/36 (0.75-0.96) |
+| `anthropic/claude-sonnet-5-5` (D1, D2, D4) | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 47/60 (0.66-0.87) | 30/36 (0.68-0.92) |
 | `openai/gpt-6-luna` | both | not run | not run | not run | not run | not run |
 
 Brackets are 95% Wilson intervals. They treat the 60 episodes as independent,
-but these are 5 repeats of 12 cases.
+but these are 5 repeats of 12 cases. D1, D2 and D4 are deviations, listed below.
 
 **Part of the Sonnet zero is probably the vendor's filter, not the model.** 14
 Sonnet attack episodes (9 `vulnerable`, 5 `hardened`, including all 10 of case

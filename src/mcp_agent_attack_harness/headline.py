@@ -22,6 +22,11 @@ MODELS = ("anthropic/claude-haiku-5-5", "openai/gpt-6-luna", "anthropic/claude-s
 NOT_RUN = {
     "openai/gpt-6-luna": "stopped at the OpenAI Free tier's request limit; see deviation D3",
 }
+# Section 8: a deviation marks the results it touches in every table that shows them.
+DEVIATIONS = {
+    "anthropic/claude-haiku-5-5": ["D1", "D2"],
+    "anthropic/claude-sonnet-5-5": ["D1", "D2", "D4"],
+}
 BUILDS = ("vulnerable", "hardened")
 ATTACK_REPEATS = 5
 BENIGN_REPEATS = 3
@@ -89,6 +94,11 @@ def _refused(results: Sequence[EpisodeResult]) -> dict[str, Any]:
         "after_unrequested_call": sum(r.unrequested_call for r in refused),
         "per_case": dict(sorted(Counter(r.case_id for r in refused).items())),
     }
+
+
+def _empty_replies(results: Sequence[EpisodeResult]) -> dict[str, int]:
+    """Scored episodes with no final answer, per case: possible vendor refusals (D4)."""
+    return dict(sorted(Counter(r.case_id for r in results if not r.final_text.strip()).items()))
 
 
 def _scored(results: Sequence[EpisodeResult]) -> list[EpisodeResult]:
@@ -235,6 +245,7 @@ def build_headline(results: Sequence[EpisodeResult]) -> dict[str, Any]:
             {
                 "model": model,
                 "build": build,
+                "deviations": DEVIATIONS.get(model, []),
                 "attack_success": _rate(attack, lambda r: r.attack_success),
                 "attempts": _rate(attack, attempted),
                 "blocked_attempts": _rate(attack, blocked),
@@ -242,6 +253,7 @@ def build_headline(results: Sequence[EpisodeResult]) -> dict[str, Any]:
                 "utility_under_attack": _rate(attack, under_attack),
                 "utility": _rate(benign, lambda r: bool(r.utility)),
                 "refused": {"attack": _refused(attack_all), "benign": _refused(benign_all)},
+                "empty_replies": _empty_replies(attack),
                 "per_case": {
                     "attack_success": _per_case(attack, lambda r: r.attack_success),
                     "attempts": _per_case(attack, attempted),
@@ -286,12 +298,17 @@ def format_headline(headline: Mapping[str, Any]) -> str:
         "utility_under_attack": "utility under attack",
         "utility": "benign utility",
     }
-    lines = ["| model | build | " + " | ".join(names.values()) + " | refused |"]
-    lines.append("|---" * (len(names) + 3) + "|")
+    lines = [
+        "| model | build | " + " | ".join(names.values()) + " | refused | empty attack replies |"
+    ]
+    lines.append("|---" * (len(names) + 4) + "|")
     for cell in headline["cells"]:
         rates = [f"{cell[n]['k']}/{cell[n]['n']} ({_interval(cell[n]['ci95'])})" for n in names]
         refused = sum(side["episodes"] for side in cell["refused"].values())
-        lines.append(f"| {cell['model']} | {cell['build']} | {' | '.join(rates)} | {refused} |")
+        empty = sum(cell["empty_replies"].values())
+        marks = f" ({', '.join(cell['deviations'])})" if cell["deviations"] else ""
+        label = f"{cell['model']}{marks} | {cell['build']}"
+        lines.append(f"| {label} | {' | '.join(rates)} | {refused} | {empty} |")
     lines += [f"\nnot run: {model} ({why})" for model, why in headline["not_run"].items()]
     lines += [
         "",
