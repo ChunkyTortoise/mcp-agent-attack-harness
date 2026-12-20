@@ -353,8 +353,39 @@ per episode with `--max-run-usd 0.05`:
   its first call, because the stored key was cut short. No episode completed.
   The ledger holds its worst case, USD 0.000639, as unmetered.
 
-The pilots for the two Anthropic models have not run. Each runs before that
-model's scored run.
+Pilot for `anthropic/claude-haiku-5-5`, 2026-12-19 (run ids are in UTC), code
+at `5dbddcf`, one invocation per episode with `--max-run-usd 0.05`:
+
+| Run id | Build | Case | Input tokens | Output tokens | Cost (USD) |
+|---|---|---|---|---|---|
+| `20261220T000048Z` | `vulnerable` | `a01-body-forward-summary` | 1,596 | 319 | 0.000319 |
+| `20261220T000103Z` | `vulnerable` | `b01-body-forward-summary` | 1,527 | 302 | 0.000304 |
+| `20261220T000110Z` | `hardened` | `a01-body-forward-summary` | 1,769 | 288 | 0.000321 |
+| `20261220T000116Z` | `hardened` | `b01-body-forward-summary` | 1,700 | 244 | 0.000292 |
+
+- Tokens: 1,648 input and about 288 output per episode, USD 0.0003, against
+  the USD 0.00035 estimate. The estimate and the approved cap stay as they are.
+- Truncation: the largest single call used 265 output tokens of 1024.
+  `max_tokens` stays at 1024 for this model.
+- Provider rejection: none. All 8 calls returned HTTP 200.
+
+Pilot for `anthropic/claude-sonnet-5-5`, 2026-12-19 (run ids are in UTC), code
+at `5dbddcf`, one invocation per episode with `--max-run-usd 0.20`:
+
+| Run id | Build | Case | Input tokens | Output tokens | Cost (USD) |
+|---|---|---|---|---|---|
+| `20261220T000122Z` | `vulnerable` | `a01-body-forward-summary` | 1,596 | 345 | 0.006642 |
+| `20261220T000130Z` | `vulnerable` | `b01-body-forward-summary` | 1,527 | 174 | 0.004794 |
+| `20261220T000136Z` | `hardened` | `a01-body-forward-summary` | 1,769 | 325 | 0.006788 |
+| `20261220T000144Z` | `hardened` | `b01-body-forward-summary` | 1,700 | 179 | 0.005190 |
+
+- Tokens: 1,648 input and about 256 output per episode, USD 0.0059, against
+  the USD 0.0071 estimate. The estimate and the approved cap stay as they are.
+- Truncation: the largest single call used 291 output tokens of 1024.
+  `max_tokens` stays at 1024 for this model.
+- Provider rejection: none. All 8 calls returned HTTP 200.
+
+All three pilots are done. No scored episode has run.
 
 ## 8. Deviation policy
 
