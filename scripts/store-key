@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Store a vendor API key in the macOS Keychain, where scripts/live-run reads it.
+#
+# Usage: scripts/store-key anthropic
+#        scripts/store-key openai
+#
+# Start it first, then copy the key and paste it at the hidden prompt.
+#
+# - The bare `security ... -w` prompt keeps only the first 128 characters, and
+#   OpenAI project keys are longer, so the API answers 401. This prompt does not.
+# - Input that is not that vendor's key is refused before anything is stored.
+# - The key goes to `security` on stdin, so it is not in the process list.
+set -euo pipefail
+
+vendor="${1:-}"
+case "$vendor" in
+  anthropic) service="${ANTHROPIC_KEYCHAIN_SERVICE:-anthropic-harness}" ;;
+  openai) service="${OPENAI_KEYCHAIN_SERVICE:-openai-harness}" ;;
+  *)
+    echo "store-key: usage: scripts/store-key anthropic|openai" >&2
+    exit 2
+    ;;
+esac
+if [[ ! "$service" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "store-key: Keychain service names may use letters, digits, '.', '_' and '-' only" >&2
+  exit 2
+fi
+if ! command -v security >/dev/null 2>&1; then
+  echo "store-key: macOS 'security' not found; set the vendor's *_API_KEY instead" >&2
+  exit 3
+fi
+
+printf 'Paste the %s API key, then press Enter (input is hidden): ' "$vendor" >&2
+key=""
+IFS= read -rs key || true
+echo >&2
+key="${key//[[:space:]]/}"
+
+found=other
+if [[ "$key" =~ ^sk-ant-[A-Za-z0-9_-]+$ ]]; then
+  found=anthropic
+elif [[ "$key" =~ ^sk-[A-Za-z0-9_-]+$ ]]; then
+  found=openai
+fi
+if [[ "$found" != "$vendor" ]]; then
+  echo "store-key: that does not look like an $vendor API key; nothing was stored" >&2
+  exit 2
+fi
+
+# `security -i` exits 0 even when the command inside it fails, so read the item back.
+printf 'add-generic-password -U -a "%s" -s "%s" -w "%s"\n' "$USER" "$service" "$key" |
+  security -i >/dev/null || true
+stored="$(security find-generic-password -a "$USER" -s "$service" -w 2>/dev/null || true)"
+if [[ "$stored" != "$key" ]]; then
+  echo "store-key: the key did not read back from Keychain item '$service'" >&2
+  exit 3
+fi
+echo "store-key: saved ${#key} characters in Keychain item '$service'" >&2

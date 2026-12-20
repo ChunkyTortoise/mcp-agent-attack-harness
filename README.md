@@ -89,11 +89,20 @@ build come in Phase 2.
 Live runs go through `scripts/live-run`, which picks the vendor from the model
 id, reads that vendor's key from the macOS Keychain (or an already set
 `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and refuses any run without
-`--max-run-usd`. OpenAI models are wired up and tested offline; none has run:
+`--max-run-usd`. `openai/gpt-6-luna` has run 4 unscored pilot
+episodes; no OpenAI model has a scored run yet.
+
+Store each vendor's key once with `scripts/store-key`. Start it first, then copy
+the key and paste it at the hidden prompt:
 
 ```bash
-security add-generic-password -a "$USER" -s anthropic-harness -w   # once
-security add-generic-password -a "$USER" -s openai-harness -w      # once, for openai/ models
+scripts/store-key anthropic
+scripts/store-key openai      # for openai/ models
+```
+
+Then run:
+
+```bash
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
 
