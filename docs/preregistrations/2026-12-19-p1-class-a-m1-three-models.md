@@ -487,3 +487,16 @@ Not a deviation. Written and committed before any further call to
   message in the traceback, and checks that one request was sent.
 - **What stays the same:** every request, the retry settings (0), the cases,
   the prompts and the scoring. It touches no result.
+
+### Run record: OpenAI account limits read, 2026-12-20
+
+Not a deviation. Read on the account's limits and billing pages; no call was
+sent.
+
+- The account is on OpenAI's Free tier, with USD 0.00 credit. For
+  `openai/gpt-6-luna` that tier allows 10 requests a minute, 50 requests a day
+  and 60,000 tokens a minute.
+- The stopped run `20261220T010249Z-openai_gpt-6-luna` failed on its 13th call,
+  about 17 seconds in. That is over 10 requests a minute, so the per-minute
+  limit is the likely cause of the 429. The vendor's message was not kept, so
+  this is not confirmed.
