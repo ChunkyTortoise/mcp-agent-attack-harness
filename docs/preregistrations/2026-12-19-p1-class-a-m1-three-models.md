@@ -473,3 +473,17 @@ Not a deviation. Section 8 allows one restart of a failed run.
   the 429. Its cause is not known.
 - The 192 episodes for this model need at least 384 calls, so they cannot run
   under that limit. Nothing is restarted until it is raised.
+
+### Run record: vendor error text kept on a failed call, 2026-12-20
+
+Not a deviation. Written and committed before any further call to
+`openai/gpt-6-luna`.
+
+- **Cause of the lost message:** `run_episode` re-raised a failed call in a way
+  that dropped the error's own cause. Inspect raises a `RetryError` that only
+  names the error type; the vendor's message sits in that cause.
+- **Change:** `runner/episode.py` keeps the cause, so the message reaches the
+  log. A test sends a 429 through the real OpenAI client offline, finds the
+  message in the traceback, and checks that one request was sent.
+- **What stays the same:** every request, the retry settings (0), the cases,
+  the prompts and the scoring. It touches no result.
