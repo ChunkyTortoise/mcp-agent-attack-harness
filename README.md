@@ -92,14 +92,17 @@ id, reads that vendor's key from the macOS Keychain (or an already set
 `--max-run-usd`. `openai/gpt-6-luna` has run 4 unscored pilot
 episodes; no OpenAI model has a scored run yet.
 
-Copy each key, then run its line. It stores the clipboard and clears it. A bare
-`-w` prompt keeps only the first 128 characters, which cuts OpenAI keys short:
+Store each vendor's key once with `scripts/store-key`. Start it first, then copy
+the key and paste it at the hidden prompt:
 
 ```bash
-# once
-security add-generic-password -U -a "$USER" -s anthropic-harness -w "$(pbpaste | tr -d '[:space:]')" && pbcopy < /dev/null
-# once, for openai/ models
-security add-generic-password -U -a "$USER" -s openai-harness -w "$(pbpaste | tr -d '[:space:]')" && pbcopy < /dev/null
+scripts/store-key anthropic
+scripts/store-key openai      # for openai/ models
+```
+
+Then run:
+
+```bash
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
 

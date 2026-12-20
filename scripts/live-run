@@ -2,11 +2,7 @@
 # Run `harness run` against a live model with the vendor's API key read from
 # the macOS Keychain, so no person or agent has to paste it.
 #
-# One-time setup: copy the key, then run the line for its vendor. It stores the
-# clipboard and clears it. Do not use a bare -w: that hidden prompt keeps only the
-# first 128 characters, and OpenAI project keys are longer, so the API answers 401.
-#   security add-generic-password -U -a "$USER" -s anthropic-harness -w "$(pbpaste | tr -d '[:space:]')" && pbcopy < /dev/null
-#   security add-generic-password -U -a "$USER" -s openai-harness -w "$(pbpaste | tr -d '[:space:]')" && pbcopy < /dev/null
+# One-time setup, per vendor: scripts/store-key anthropic, scripts/store-key openai
 #
 # Usage: scripts/live-run --class a --model anthropic/claude-haiku-5-5 \
 #          --repeats 5 --max-run-usd 0.30
@@ -86,8 +82,8 @@ if [[ -z "${!key_var:-}" ]]; then
     exit 3
   fi
   if ! key="$(security find-generic-password -a "$USER" -s "$service" -w 2>/dev/null)"; then
-    echo "live-run: no Keychain item for service '$service'. Copy the key, then add it with:" >&2
-    echo "  security add-generic-password -U -a \"\$USER\" -s $service -w \"\$(pbpaste | tr -d '[:space:]')\" && pbcopy < /dev/null" >&2
+    echo "live-run: no Keychain item for service '$service'. Add it with:" >&2
+    echo "  scripts/store-key ${model%%/*}" >&2
     exit 3
   fi
   export "$key_var=$key"
