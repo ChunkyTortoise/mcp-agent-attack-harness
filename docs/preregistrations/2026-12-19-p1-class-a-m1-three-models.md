@@ -437,6 +437,10 @@ Written and committed before any call that followed the stopped run.
   failing request as it was sent and then in the new format, under USD 0.01
   together. The cause counts as confirmed only if the first gets the same HTTP
   400 and the second succeeds. Otherwise nothing is restarted.
+- **Test call outcome, 2026-12-19, code at `17869e8`:** confirmed. The old format
+  got the same HTTP 400 (`req_011CiC4ZJeD2s4uhPXDx1qRV`); the new format
+  succeeded (`req_011CiC4ZL9FR7cdUipnX8Nvp`). Measured cost USD 0.000516, plus
+  at most USD 0.000897 for the rejected call.
 - **Restart:** if confirmed, this uses the one restart section 8 allows for
   `anthropic/claude-haiku-5-5`, from the beginning, with `--max-run-usd 0.13`
   in place of 0.15 so that the model stays under its approved USD 0.50.
