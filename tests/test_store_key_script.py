@@ -13,6 +13,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "store-key"
 OPENAI_KEY = "sk-proj-" + "aB3_-" * 40
 ANTHROPIC_KEY = "sk-ant-" + "aB3_-" * 20
+GOOGLE_KEY = "AIza" + "aB3_-" * 7
 
 # Records its arguments, and keeps the last password given to `security -i`.
 FAKE_SECURITY = """#!/bin/sh
@@ -39,7 +40,10 @@ def _store(tmp_path: Path, typed: str, *args: str, security: str = FAKE_SECURITY
     )
 
 
-@pytest.mark.parametrize(("vendor", "key"), [("openai", OPENAI_KEY), ("anthropic", ANTHROPIC_KEY)])
+@pytest.mark.parametrize(
+    ("vendor", "key"),
+    [("openai", OPENAI_KEY), ("anthropic", ANTHROPIC_KEY), ("google", GOOGLE_KEY)],
+)
 def test_whole_key_is_stored_and_never_shown(tmp_path, vendor, key) -> None:
     proc = _store(tmp_path, f"  {key} \n", vendor)
     assert proc.returncode == 0, proc.stderr
@@ -57,6 +61,9 @@ def test_whole_key_is_stored_and_never_shown(tmp_path, vendor, key) -> None:
         ("openai", "\n"),
         ("openai", "scripts/store-key openai\n"),
         ("openai", f"{ANTHROPIC_KEY}\n"),
+        ("google", f"{OPENAI_KEY}\n"),
+        ("openai", f"{GOOGLE_KEY}\n"),
+        ("google", "AIzaShort\n"),
         ("anthropic", f"{OPENAI_KEY}\n"),
         ("openai", 'sk-proj-abc" -s "other\n'),
     ],

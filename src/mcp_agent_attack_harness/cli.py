@@ -319,6 +319,15 @@ def _key_refusal(exc: BaseException) -> str | None:
             request_id = getattr(exc, "request_id", None)
             suffix = f" (request {request_id})" if request_id else ""
             return f"the API rejected the key (HTTP 401){suffix}; check it with scripts/live-run"
+    try:
+        from google.genai.errors import ClientError
+    except ImportError:
+        return None
+    # Gemini answers a bad key with HTTP 400 INVALID_ARGUMENT, not 401.
+    if isinstance(exc, ClientError) and (
+        exc.code in (401, 403) or "API key" in (exc.message or "")
+    ):
+        return f"the API rejected the key (HTTP {exc.code}); check it with scripts/live-run"
     return None
 
 

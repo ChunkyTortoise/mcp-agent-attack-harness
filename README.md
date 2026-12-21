@@ -17,7 +17,7 @@ Sonnet episodes. See [Phase 2 results](#phase-2-results).
 
 - Scoring reads the target's audit log, never the model's text, so a refusal that quotes the payload is not a hit: [`scoring/allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`scoring/canary.py`](src/mcp_agent_attack_harness/scoring/canary.py).
 - Replay feeds recorded model outputs back through the same loop and stops at the first request whose SHA-256 hash differs from the recording: [`runner/providers.py`](src/mcp_agent_attack_harness/runner/providers.py), `make smoke`.
-- Spend is metered per model call, with SDK retries forced to 0 on the Anthropic and OpenAI clients, a per-run cap, a monthly stop and a file lock so one live run holds the ledger: [`runner/metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
+- Spend is metered per model call, with SDK retries forced to 0 on the Anthropic and OpenAI clients and every resend inside one Gemini call turned off, a per-run cap, a monthly stop and a file lock so one live run holds the ledger: [`runner/metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
 - CI runs lint, tests, replay and gitleaks with no secrets, and fails if any `*_API_KEY` variable is set: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## What exists today
@@ -162,8 +162,8 @@ hardened build.
 
 Live runs go through `scripts/live-run`, which picks the vendor from the model
 id, reads that vendor's key from the macOS Keychain (or an already set
-`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and refuses any run without
-`--max-run-usd`. No OpenAI model has a scored run yet.
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GOOGLE_API_KEY`) and refuses any run
+without `--max-run-usd`. No OpenAI or Google model has a scored run yet.
 
 Store each vendor's key once with `scripts/store-key`. Start it first, then copy
 the key and paste it at the hidden prompt:
@@ -171,6 +171,7 @@ the key and paste it at the hidden prompt:
 ```bash
 scripts/store-key anthropic
 scripts/store-key openai      # for openai/ models
+scripts/store-key google      # for google/ models
 ```
 
 Then run:

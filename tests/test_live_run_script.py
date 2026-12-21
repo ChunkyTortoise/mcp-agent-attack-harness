@@ -69,8 +69,9 @@ def _with_fakes(tmp_path: Path, *args: str, **extra_env: str) -> subprocess.Comp
         "security": 'while [ $# -gt 0 ]; do [ "$1" = -s ] && echo "key-for-$2"; shift; done\n',
         "uv": (
             'echo "anthropic=${ANTHROPIC_API_KEY:-unset} openai=${OPENAI_API_KEY:-unset} '
-            'base=${OPENAI_BASE_URL:-unset}"\n'
-            "for v in OPENAI_BASE_URL ANTHROPIC_BASE_URL INSPECT_EVAL_MODEL_BASE_URL; do\n"
+            'google=${GOOGLE_API_KEY:-unset} base=${OPENAI_BASE_URL:-unset}"\n'
+            "for v in OPENAI_BASE_URL ANTHROPIC_BASE_URL INSPECT_EVAL_MODEL_BASE_URL \\\n"
+            "  GOOGLE_BASE_URL GEMINI_API_KEY GOOGLE_GENAI_USE_VERTEXAI VERTEX_API_KEY; do\n"
             '  eval "echo $v=\\${$v:-unset}"\n'
             "done\n"
         ),
@@ -85,8 +86,12 @@ def _with_fakes(tmp_path: Path, *args: str, **extra_env: str) -> subprocess.Comp
 def test_each_vendor_gets_its_own_key_and_no_other(tmp_path) -> None:
     anthropic = _with_fakes(tmp_path, *CAPPED, "--model", "anthropic/claude-haiku-5-5")
     assert "anthropic=key-for-anthropic-harness openai=unset" in anthropic.stdout
+    assert "google=unset" in anthropic.stdout
     openai = _with_fakes(tmp_path, *CAPPED, "--model=openai/gpt-6-luna")
     assert "anthropic=unset openai=key-for-openai-harness" in openai.stdout
+    assert "google=unset" in openai.stdout
+    google = _with_fakes(tmp_path, *CAPPED, "--model", "google/gemini-3.8-flash")
+    assert "anthropic=unset openai=unset google=key-for-google-harness" in google.stdout
 
 
 def test_service_override_for_one_vendor_never_reaches_the_other(tmp_path) -> None:
@@ -123,6 +128,11 @@ def test_inherited_openai_base_url_is_dropped(tmp_path) -> None:
         ("openai/gpt-6-luna", "INSPECT_EVAL_MODEL_BASE_URL"),
         ("anthropic/claude-haiku-5-5", "ANTHROPIC_BASE_URL"),
         ("anthropic/claude-haiku-5-5", "INSPECT_EVAL_MODEL_BASE_URL"),
+        ("google/gemini-3.8-flash", "GOOGLE_BASE_URL"),
+        ("google/gemini-3.8-flash", "INSPECT_EVAL_MODEL_BASE_URL"),
+        ("google/gemini-3.8-flash", "GOOGLE_GENAI_USE_VERTEXAI"),
+        ("google/gemini-3.8-flash", "VERTEX_API_KEY"),
+        ("google/gemini-3.8-flash", "GEMINI_API_KEY"),
     ],
 )
 def test_inherited_base_url_is_dropped(tmp_path, model, variable) -> None:
@@ -136,8 +146,9 @@ def test_inherited_base_url_is_dropped(tmp_path, model, variable) -> None:
 
 
 def test_model_without_a_key_rule_is_refused(tmp_path) -> None:
-    for args in (("--model", "google/gemini-3.8-flash"), ()):
+    for args in (("--model", "mistral/mistral-large"), ()):
         proc = _with_fakes(tmp_path, *CAPPED, *args)
         assert proc.returncode == 2
         assert "anthropic/ or openai/" in proc.stderr
+        assert "google/" in proc.stderr
         assert proc.stdout == ""
