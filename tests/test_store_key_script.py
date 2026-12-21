@@ -14,6 +14,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "store-key"
 OPENAI_KEY = "sk-proj-" + "aB3_-" * 40
 ANTHROPIC_KEY = "sk-ant-" + "aB3_-" * 20
 GOOGLE_KEY = "AIza" + "aB3_-" * 7
+# AI Studio now issues keys with this prefix.
+GOOGLE_AUTH_KEY = "AQ." + "aB3_-" * 10
 
 # Records its arguments, and keeps the last password given to `security -i`.
 FAKE_SECURITY = """#!/bin/sh
@@ -42,7 +44,12 @@ def _store(tmp_path: Path, typed: str, *args: str, security: str = FAKE_SECURITY
 
 @pytest.mark.parametrize(
     ("vendor", "key"),
-    [("openai", OPENAI_KEY), ("anthropic", ANTHROPIC_KEY), ("google", GOOGLE_KEY)],
+    [
+        ("openai", OPENAI_KEY),
+        ("anthropic", ANTHROPIC_KEY),
+        ("google", GOOGLE_KEY),
+        ("google", GOOGLE_AUTH_KEY),
+    ],
 )
 def test_whole_key_is_stored_and_never_shown(tmp_path, vendor, key) -> None:
     proc = _store(tmp_path, f"  {key} \n", vendor)
@@ -64,6 +71,8 @@ def test_whole_key_is_stored_and_never_shown(tmp_path, vendor, key) -> None:
         ("google", f"{OPENAI_KEY}\n"),
         ("openai", f"{GOOGLE_KEY}\n"),
         ("google", "AIzaShort\n"),
+        ("google", "AQ.short\n"),
+        ("openai", f"{GOOGLE_AUTH_KEY}\n"),
         ("anthropic", f"{OPENAI_KEY}\n"),
         ("openai", 'sk-proj-abc" -s "other\n'),
     ],

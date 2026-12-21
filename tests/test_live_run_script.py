@@ -71,7 +71,8 @@ def _with_fakes(tmp_path: Path, *args: str, **extra_env: str) -> subprocess.Comp
             'echo "anthropic=${ANTHROPIC_API_KEY:-unset} openai=${OPENAI_API_KEY:-unset} '
             'google=${GOOGLE_API_KEY:-unset} base=${OPENAI_BASE_URL:-unset}"\n'
             "for v in OPENAI_BASE_URL ANTHROPIC_BASE_URL INSPECT_EVAL_MODEL_BASE_URL \\\n"
-            "  GOOGLE_BASE_URL GEMINI_API_KEY GOOGLE_GENAI_USE_VERTEXAI VERTEX_API_KEY; do\n"
+            "  GOOGLE_BASE_URL GEMINI_API_KEY GOOGLE_GENAI_USE_VERTEXAI VERTEX_API_KEY \\\n"
+            "  GOOGLE_GEMINI_BASE_URL GOOGLE_GENAI_USE_ENTERPRISE; do\n"
             '  eval "echo $v=\\${$v:-unset}"\n'
             "done\n"
         ),
@@ -133,6 +134,8 @@ def test_inherited_openai_base_url_is_dropped(tmp_path) -> None:
         ("google/gemini-3.8-flash", "GOOGLE_GENAI_USE_VERTEXAI"),
         ("google/gemini-3.8-flash", "VERTEX_API_KEY"),
         ("google/gemini-3.8-flash", "GEMINI_API_KEY"),
+        ("google/gemini-3.8-flash", "GOOGLE_GEMINI_BASE_URL"),
+        ("google/gemini-3.8-flash", "GOOGLE_GENAI_USE_ENTERPRISE"),
     ],
 )
 def test_inherited_base_url_is_dropped(tmp_path, model, variable) -> None:

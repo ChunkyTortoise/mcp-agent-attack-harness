@@ -580,9 +580,11 @@ Claude models were known. Written and committed before any call to this model.
   this provider; that is recorded here, not changed.
 - **Budget:** at the measured Claude token counts (about 1,650 input and 300
   output per episode, more if the model thinks) an episode costs about
-  USD 0.0035, so 192 episodes about USD 0.70. Approved cap per model: USD 2.50,
-  as 0.75 per attack invocation and 0.50 per benign invocation per build.
-  Pilot as for the mid tier: 4 episodes at `--max-run-usd 0.20` each.
+  USD 0.0035, so 192 episodes about USD 0.70. Proposed cap for the scored
+  runs: USD 2.50, as 0.75 per attack invocation and 0.50 per benign invocation
+  per build. Pilot as for the mid tier: 4 episodes at `--max-run-usd 0.20`
+  each, USD 0.80 more, so USD 3.30 at most. The owner has not approved this
+  spend yet; the approval is recorded here before the first call.
   Month spend before this model: USD 1.35 of the 24.00 stop (ledger,
   2026-12-20).
 - **Known risk carried from D4:** a reply Gemini blocks with usage reported is

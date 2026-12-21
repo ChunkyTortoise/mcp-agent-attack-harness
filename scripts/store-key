@@ -43,7 +43,7 @@ if [[ "$key" =~ ^sk-ant-[A-Za-z0-9_-]+$ ]]; then
   found=anthropic
 elif [[ "$key" =~ ^sk-[A-Za-z0-9_-]+$ ]]; then
   found=openai
-elif [[ "$key" =~ ^AIza[A-Za-z0-9_-]{30,}$ ]]; then
+elif [[ "$key" =~ ^(AIza|AQ\.)[A-Za-z0-9_-]{30,}$ ]]; then
   found=google
 fi
 if [[ "$found" != "$vendor" ]]; then
