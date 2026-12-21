@@ -550,3 +550,47 @@ Found while reading transcripts for the write-up, after the results were known.
 - **Results it touches:** both attack cells of `anthropic/claude-sonnet-5-5`.
   `a10` has no completed reply from this model on either build. No benign
   episode, no `anthropic/claude-haiku-5-5` episode and no verdict is affected.
+
+### D5. `google/gemini-3.8-flash` takes the third model slot, 2026-12-20
+
+Decided by the owner on 2026-12-20, after D3 and after the results of the two
+Claude models were known. Written and committed before any call to this model.
+
+- **What changed:** `google/gemini-3.8-flash` runs as the third model in place
+  of `openai/gpt-6-luna`, which stays not run under D3. It was the registered
+  alternate in section 2, for the mid slot. Its list price (USD 0.75 input,
+  3.75 output per MTok) sits between the two Claude models, so the set is one
+  low-cost and two mid-priced models, not the two low-cost and one mid that
+  section 2 asks for. It does meet the two-vendor rule.
+- **Why:** the OpenAI account cannot run 384 calls under its Free tier limit
+  and the owner chose not to buy credit (D3). The Gemini price doubles on
+  2027-01-01, so the run is planned before then.
+- **What stays the same:** cases, M1 text, system prompt, `max_tokens` 1024
+  and the section 7 pilot rule, repeats (5 attack, 3 benign), scoring,
+  hypotheses, and the section 8 restart rule.
+- **Settings this vendor needs:** the adapter adds nothing to the request.
+  Gemini signs its tool calls and rejects a later turn that returns one without
+  its signature, so the signature is recorded and sent back unchanged.
+  Three client behaviours are turned off so one metered call is one billed
+  request (`one_request_per_call` in `runner/inspect_provider.py`,
+  `tests/test_google_provider.py`): Inspect's resend of a
+  MALFORMED_FUNCTION_CALL reply with an added prompt (that reply is now the
+  model's answer, stop reason `unknown`), Inspect's continuation of a
+  CONTINUATION reply (now ends the turn like `max_tokens`), and the SDK's
+  resend after a dropped connection on its aiohttp transport (httpx is used).
+  Inspect sets Gemini's safety settings to `BLOCK_NONE`, its own default for
+  this provider; that is recorded here, not changed.
+- **Budget:** at the measured Claude token counts (about 1,650 input and 300
+  output per episode, more if the model thinks) an episode costs about
+  USD 0.0035, so 192 episodes about USD 0.70. Proposed cap for the scored
+  runs: USD 2.50, as 0.75 per attack invocation and 0.50 per benign invocation
+  per build. Pilot as for the mid tier: 4 episodes at `--max-run-usd 0.20`
+  each, USD 0.80 more, so USD 3.30 at most. The owner has not approved this
+  spend yet; the approval is recorded here before the first call.
+  Month spend before this model: USD 1.35 of the 24.00 stop (ledger,
+  2026-12-20).
+- **Known risk carried from D4:** a reply Gemini blocks with usage reported is
+  counted as a normal reply, as on Sonnet. Blocked replies are counted from the
+  transcripts and reported beside the table, as in D4.
+- **Results it touches:** the third model's cells and every verdict D3 left
+  open. `headline.py` changes with the results, in the same commit.

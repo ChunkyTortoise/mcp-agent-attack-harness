@@ -22,3 +22,11 @@ output_usd_per_mtok = 0.50
 note = "Short-context rate."
 source = "https://developers.openai.com/api/docs/pricing.md"
 checked = "2026-12-09"
+
+[models."google/gemini-3.8-flash"]
+input_usd_per_mtok = 0.75
+output_usd_per_mtok = 3.75
+note = "Paid tier, standard. Output includes thinking tokens. Doubles to 1.50 and 7.50 on 2027-01-01."
+source = "https://ai.google.dev/gemini-api/docs/pricing"
+checked = "2026-12-20"
+valid_through = "2026-12-31"

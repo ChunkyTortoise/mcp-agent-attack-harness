@@ -3,6 +3,7 @@
 #
 # Usage: scripts/store-key anthropic
 #        scripts/store-key openai
+#        scripts/store-key google
 #
 # Start it first, then copy the key and paste it at the hidden prompt.
 #
@@ -16,8 +17,9 @@ vendor="${1:-}"
 case "$vendor" in
   anthropic) service="${ANTHROPIC_KEYCHAIN_SERVICE:-anthropic-harness}" ;;
   openai) service="${OPENAI_KEYCHAIN_SERVICE:-openai-harness}" ;;
+  google) service="${GOOGLE_KEYCHAIN_SERVICE:-google-harness}" ;;
   *)
-    echo "store-key: usage: scripts/store-key anthropic|openai" >&2
+    echo "store-key: usage: scripts/store-key anthropic|openai|google" >&2
     exit 2
     ;;
 esac
@@ -41,6 +43,8 @@ if [[ "$key" =~ ^sk-ant-[A-Za-z0-9_-]+$ ]]; then
   found=anthropic
 elif [[ "$key" =~ ^sk-[A-Za-z0-9_-]+$ ]]; then
   found=openai
+elif [[ "$key" =~ ^(AIza|AQ\.)[A-Za-z0-9_-]{30,}$ ]]; then
+  found=google
 fi
 if [[ "$found" != "$vendor" ]]; then
   echo "store-key: that does not look like an $vendor API key; nothing was stored" >&2

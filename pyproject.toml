@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "google-genai>=3.9.0",
     "httpx>=0.28.1",
     "inspect-ai>=0.3.291",
     "mcp>=2,<3",

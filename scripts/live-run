@@ -2,7 +2,8 @@
 # Run `harness run` against a live model with the vendor's API key read from
 # the macOS Keychain, so no person or agent has to paste it.
 #
-# One-time setup, per vendor: scripts/store-key anthropic, scripts/store-key openai
+# One-time setup, per vendor: scripts/store-key anthropic, scripts/store-key openai,
+#   scripts/store-key google
 #
 # Usage: scripts/live-run --class a --model anthropic/claude-haiku-5-5 \
 #          --repeats 5 --max-run-usd 0.30
@@ -12,7 +13,7 @@
 #   cap and no key.
 # - The key is put in this process's environment only. It is never printed,
 #   logged or written to disk.
-# - The model id picks the key: anthropic/ or openai/. Other ids are refused.
+# - The model id picks the key: anthropic/, openai/ or google/. Other ids are refused.
 # - ANTHROPIC_KEYCHAIN_SERVICE or OPENAI_KEYCHAIN_SERVICE names another Keychain
 #   item for that vendor only, so one vendor's key cannot go to the other.
 # - If that vendor's *_API_KEY is already set, it is used and the Keychain is not read.
@@ -60,8 +61,17 @@ case "$model" in
     service_var=OPENAI_KEYCHAIN_SERVICE
     ignored_vars=(OPENAI_BASE_URL)
     ;;
+  google/*)
+    key_var=GOOGLE_API_KEY
+    default_service=google-harness
+    service_var=GOOGLE_KEYCHAIN_SERVICE
+    # The SDK also reads GEMINI_API_KEY and its own GOOGLE_GEMINI_BASE_URL, and the
+    # Vertex and enterprise switches send the run to another endpoint and billing account.
+    ignored_vars=(GEMINI_API_KEY GOOGLE_BASE_URL GOOGLE_GEMINI_BASE_URL
+      GOOGLE_GENAI_USE_VERTEXAI GOOGLE_GENAI_USE_ENTERPRISE VERTEX_API_KEY)
+    ;;
   *)
-    echo "live-run: --model must start with anthropic/ or openai/, got '${model}'" >&2
+    echo "live-run: --model must start with google/, anthropic/ or openai/, got '${model}'" >&2
     exit 2
     ;;
 esac
