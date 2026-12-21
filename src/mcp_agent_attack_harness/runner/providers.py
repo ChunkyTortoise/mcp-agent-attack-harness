@@ -23,6 +23,13 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    # Opaque token Gemini attaches to a call and requires back with it (base64).
+    signature: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """The recorded and hashed form. No signature, no key: older recordings have none."""
+        data = {"id": self.id, "name": self.name, "arguments": self.arguments}
+        return data if self.signature is None else {**data, "signature": self.signature}
 
 
 @dataclass(frozen=True)
@@ -63,7 +70,7 @@ class ModelResponse:
     def to_dict(self) -> dict[str, Any]:
         return {
             "text": self.text,
-            "tool_calls": [vars(call) for call in self.tool_calls],
+            "tool_calls": [call.to_dict() for call in self.tool_calls],
             "usage": vars(self.usage),
         }
 

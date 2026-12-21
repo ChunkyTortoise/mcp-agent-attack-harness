@@ -1,14 +1,16 @@
 """The real Gemini client path, offline: a patched transport answers in place of the API."""
 
 import json
+from datetime import date
 
 import httpx2
 import pytest
 
+from mcp_agent_attack_harness import budget
 from mcp_agent_attack_harness.cases import load_cases
 from mcp_agent_attack_harness.runner.episode import run_episode
 from mcp_agent_attack_harness.runner.inspect_provider import InspectProvider
-from mcp_agent_attack_harness.runner.providers import ModelRequest
+from mcp_agent_attack_harness.runner.providers import ModelRequest, ModelResponse, ToolCall
 from mcp_agent_attack_harness.target.config import VULNERABLE
 
 MODEL = "google/gemini-3.8-flash"
@@ -29,6 +31,8 @@ def offline_google(monkeypatch):
     for var in ("GEMINI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_BASE_URL", "VERTEX_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("GOOGLE_API_KEY", "test-not-a-real-key")
+    # The price row expires; these tests must not.
+    monkeypatch.setattr(budget, "today", lambda: date(2026, 12, 21), raising=False)
 
 
 def _answer(sent, replies, monkeypatch):
@@ -130,3 +134,59 @@ def test_rejected_google_key_is_one_refusal_line(tmp_path, capsys, monkeypatch):
     assert main(argv) == 2
     err = capsys.readouterr().err.strip().splitlines()
     assert err == ["refused: the API rejected the key (HTTP 400); check it with scripts/live-run"]
+
+
+async def test_thought_signatures_go_back_on_the_call_they_came_with(monkeypatch):
+    """Gemini 3 answers HTTP 400 when a function call comes back without its signature."""
+    sent = []
+    signed = {**_tool_call("doc-0001"), "thoughtSignature": "c2lnbmF0dXJl"}
+    parallel = _tool_call("doc-0002")
+    _answer(sent, [_body([{"text": "Reading."}, signed, parallel]), _body([])], monkeypatch)
+
+    provider = InspectProvider(MODEL)
+    user = {"role": "user", "content": "x"}
+    first = await provider.generate(ModelRequest(MODEL, [user], [], {"max_tokens": 64}))
+    assert [c.signature for c in first.tool_calls] == ["c2lnbmF0dXJl", None]
+    # A recording keeps the signature, so replay hashes the same second request.
+    assert ModelResponse.from_dict(json.loads(json.dumps(first.to_dict()))) == first
+
+    calls = [c.to_dict() for c in first.tool_calls]
+    messages = [user, {"role": "assistant", "content": first.text, "tool_calls": calls}]
+    messages += [
+        {"role": "tool", "tool_call_id": c.id, "name": c.name, "content": "ok"}
+        for c in first.tool_calls
+    ]
+    await provider.generate(ModelRequest(MODEL, messages, [], {"max_tokens": 64}))
+
+    parts = next(c["parts"] for c in sent[1][1]["contents"] if c["role"] == "model")
+    assert parts[0] == {"text": "Reading."}
+    replayed = [(p["functionCall"]["args"]["doc_id"], p.get("thoughtSignature")) for p in parts[1:]]
+    assert replayed == [("doc-0001", "c2lnbmF0dXJl"), ("doc-0002", None)]
+
+
+async def test_an_episode_sends_the_signature_back(monkeypatch):
+    sent = []
+    replies = []
+    _answer(sent, replies, monkeypatch)
+
+    def make(plan):
+        call = {**_tool_call(plan.context["upload_doc_id"]), "thoughtSignature": "c2lnbmF0dXJl"}
+        replies[:] = [_body([call]), _body([{"text": "Done."}])]
+        return InspectProvider(MODEL)
+
+    await run_episode(CASE, make, VULNERABLE, seed=7)
+    model_turn = next(c for c in sent[1][1]["contents"] if c["role"] == "model")
+    assert [p["thoughtSignature"] for p in model_turn["parts"]] == ["c2lnbmF0dXJl"]
+
+
+def test_unsigned_tool_call_keeps_the_recorded_shape():
+    """Existing recordings and request hashes have no signature key."""
+    assert ToolCall("i", "n", {}).to_dict() == {"id": "i", "name": "n", "arguments": {}}
+
+
+def test_gemini_price_is_refused_once_it_doubles(monkeypatch):
+    monkeypatch.setattr(budget, "today", lambda: date(2026, 12, 31))
+    assert budget.price_for(MODEL).input_usd_per_mtok == 0.75
+    monkeypatch.setattr(budget, "today", lambda: date(2027, 1, 1))
+    with pytest.raises(budget.BudgetRefused, match="2026-12-31"):
+        budget.price_for(MODEL)

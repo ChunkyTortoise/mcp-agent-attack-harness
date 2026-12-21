@@ -83,6 +83,46 @@ def usage_required(model_id: str) -> bool:
     return not model_id.startswith("mockllm/")
 
 
+def _signed_content(text: str, calls: list[dict[str, Any]]) -> list[Any]:
+    """Assistant content that puts each Gemini signature back on its own call.
+
+    Inspect reads signatures from reasoning blocks that name a call by id. Every call
+    gets one, in order; an empty block marks a parallel call Gemini left unsigned.
+    """
+    from inspect_ai.model import ContentReasoning, ContentText
+    from inspect_ai.model._providers import google
+
+    anchors = [
+        ContentReasoning(
+            reasoning=call.get("signature") or "",
+            redacted=True,
+            internal={
+                google.GEMINI_FUNCTION_CALL_ID_KEY: call["id"],
+                google.GEMINI_FUNCTION_KEY: call["name"],
+            },
+        )
+        for call in calls
+    ]
+    return [*([ContentText(text=text)] if text else []), *anchors]
+
+
+def _call_signatures(message: Any) -> dict[str, str]:
+    """Gemini signatures in a reply, by call id. Empty for every other vendor."""
+    from inspect_ai.model import ContentReasoning
+    from inspect_ai.model._providers import google
+
+    if isinstance(message.content, str):
+        return {}
+    return {
+        block.internal[google.GEMINI_FUNCTION_CALL_ID_KEY]: block.reasoning
+        for block in message.content
+        if isinstance(block, ContentReasoning)
+        and block.reasoning
+        and isinstance(block.internal, dict)
+        and google.GEMINI_FUNCTION_CALL_ID_KEY in block.internal
+    }
+
+
 def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
     from inspect_ai.model import (
         ChatMessageAssistant,
@@ -104,7 +144,9 @@ def _to_inspect_messages(messages: list[dict[str, Any]]) -> list[Any]:
                 InspectToolCall(id=c["id"], function=c["name"], arguments=c["arguments"])
                 for c in message.get("tool_calls", [])
             ]
-            if calls and not content:
+            if any(c.get("signature") for c in message.get("tool_calls", [])):
+                content = _signed_content(content, message["tool_calls"])
+            elif calls and not content:
                 # For Anthropic, Inspect sends empty text as a "(no content)" block after the
                 # tool call. A request holding two of them got HTTP 400. No text, no block.
                 content = []
@@ -162,8 +204,14 @@ class InspectProvider:
             config=GenerateConfig(**{**request.generation, **client_options(self.model_id)}),
             cache=False,
         )
+        signatures = _call_signatures(output.message) if self.model_id.startswith("google/") else {}
         calls = [
-            ToolCall(id=c.id, name=c.function, arguments=dict(c.arguments))
+            ToolCall(
+                id=c.id,
+                name=c.function,
+                arguments=dict(c.arguments),
+                signature=signatures.get(c.id),
+            )
             for c in (output.message.tool_calls or [])
         ]
         usage = output.usage

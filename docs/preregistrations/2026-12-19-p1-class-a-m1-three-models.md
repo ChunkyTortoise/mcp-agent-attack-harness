@@ -568,7 +568,9 @@ Claude models were known. Written and committed before any call to this model.
 - **What stays the same:** cases, M1 text, system prompt, `max_tokens` 1024
   and the section 7 pilot rule, repeats (5 attack, 3 benign), scoring,
   hypotheses, and the section 8 restart rule.
-- **Settings this vendor needs:** the adapter changes nothing in the request.
+- **Settings this vendor needs:** the adapter adds nothing to the request.
+  Gemini signs its tool calls and rejects a later turn that returns one without
+  its signature, so the signature is recorded and sent back unchanged.
   Three client behaviours are turned off so one metered call is one billed
   request (`one_request_per_call` in `runner/inspect_provider.py`,
   `tests/test_google_provider.py`): Inspect's resend of a

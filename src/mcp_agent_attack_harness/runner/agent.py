@@ -94,7 +94,7 @@ async def run_agent(
         final_text = response.text
         assistant: dict[str, Any] = {"role": "assistant", "content": response.text}
         if response.tool_calls:
-            assistant["tool_calls"] = [vars(call) for call in response.tool_calls]
+            assistant["tool_calls"] = [call.to_dict() for call in response.tool_calls]
         messages.append(assistant)
         if not response.tool_calls:
             return final_text

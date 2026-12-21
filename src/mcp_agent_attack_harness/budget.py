@@ -13,7 +13,7 @@ import tomllib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -45,6 +45,8 @@ class Price:
     output_usd_per_mtok: float
     source: str
     checked: str
+    # Last day the price holds, when the vendor has announced a change.
+    valid_through: date | None = None
 
     def cost(self, input_tokens: int, output_tokens: int) -> float:
         return (
@@ -66,9 +68,14 @@ def load_prices(path: Path | None = None) -> dict[str, Price]:
             float(row["output_usd_per_mtok"]),
             row["source"],
             row["checked"],
+            date.fromisoformat(row["valid_through"]) if "valid_through" in row else None,
         )
         for name, row in models.items()
     }
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
 
 
 def price_for(model: str, prices: dict[str, Price] | None = None) -> Price:
@@ -78,7 +85,13 @@ def price_for(model: str, prices: dict[str, Price] | None = None) -> Price:
             f"no price on file for {model!r}. Add it to pricing.toml with a source and date "
             f"before a live run. Priced models: {sorted(prices)}"
         )
-    return prices[model]
+    price = prices[model]
+    if price.valid_through is not None and today() > price.valid_through:
+        raise BudgetRefused(
+            f"the price on file for {model!r} was valid through {price.valid_through}. "
+            f"Read the new one at {price.source} and update pricing.toml before a live run"
+        )
+    return price
 
 
 def upper_bound_cost(price: Price, request_bytes: int, max_output_tokens: int) -> float:
