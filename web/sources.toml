@@ -1,0 +1,17 @@
+# Every directory of recordings the site may show, and in what role. The export
+# fails on a recording that no entry covers.
+#   headline  scored runs of a preregistration, counted by headline.py
+#   history   an earlier live run, shown apart from the headline
+#   stand_in  scripted sim/* agents, never counted with a model
+
+[[source]]
+path = "recordings/phase2"
+role = "headline"
+
+[[source]]
+path = "recordings/phase1"
+role = "history"
+
+[[source]]
+path = "recordings/smoke"
+role = "stand_in"

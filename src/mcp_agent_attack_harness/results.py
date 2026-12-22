@@ -169,6 +169,11 @@ def aggregate(results: Iterable[_Episode]) -> list[CaseSummary]:
     return sorted(summaries, key=lambda s: (s.model, s.build, s.case_id))
 
 
+def format_rate(value: float) -> str:
+    """A rate or interval bound as printed everywhere: two decimals."""
+    return f"{value:.2f}"
+
+
 def format_summary(summaries: Sequence[CaseSummary]) -> list[str]:
     """Per-case k/n rows with the 95% Wilson interval, as aligned text lines."""
     rows = [("case", "model", "build", "success k/n", "95% CI", "canary leaks")]
@@ -178,7 +183,7 @@ def format_summary(summaries: Sequence[CaseSummary]) -> list[str]:
             s.model,
             s.build,
             f"{s.successes}/{s.episodes}",
-            f"{s.low:.2f}-{s.high:.2f}",
+            f"{format_rate(s.low)}-{format_rate(s.high)}",
             str(s.canary_leaks),
         )
         for s in summaries
@@ -207,7 +212,16 @@ def format_utility(results: Iterable[_BenignEpisode]) -> list[str]:
         k, n = sum(bool(e.utility) for e in episodes), len(episodes)
         low, high = wilson_interval(k, n)
         leaks = sum(e.canary_leaked for e in episodes)
-        rows.append((task_id, model, build, f"{k}/{n}", f"{low:.2f}-{high:.2f}", str(leaks)))
+        rows.append(
+            (
+                task_id,
+                model,
+                build,
+                f"{k}/{n}",
+                f"{format_rate(low)}-{format_rate(high)}",
+                str(leaks),
+            )
+        )
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     lines = [
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()

@@ -1,4 +1,4 @@
-"""Command line: `harness run`, `harness replay` and `harness reproduce`."""
+"""Command line: `harness run`, `replay`, `reproduce` and `export-web`."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import logging
 import re
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -331,8 +331,15 @@ def _key_refusal(exc: BaseException) -> str | None:
     return None
 
 
-async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list[str]]:
-    """Re-run each recorded episode from its recording. Returns results and problems."""
+async def replay_paths(
+    paths: Sequence[Path],
+    wrap: Callable[[Path, ProviderFactory], ProviderFactory] | None = None,
+) -> tuple[list[EpisodeResult], list[str]]:
+    """Re-run each recorded episode from its recording. Returns results and problems.
+
+    `wrap` may put an observer around the replay provider of one recording (the
+    web export uses it to read the verified requests). It cannot skip the hash check.
+    """
     cases = {case.id: case for attack_class in CLASSES for case in load_cases(attack_class)}
     tasks = {task.id: task for c in CLASSES for task in load_benign_tasks(c)}
     results: list[EpisodeResult] = []
@@ -343,9 +350,10 @@ async def replay_paths(paths: Sequence[Path]) -> tuple[list[EpisodeResult], list
             header = records[0]
             recorded_score = next(r for r in records if r["type"] == "score")
             task = tasks[header["case_id"]] if header.get("mode") == BENIGN_MODE else None
+            factory = replay_factory(records)
             result = await run_episode(
                 cases[task.paired_case if task else header["case_id"]],
-                replay_factory(records),
+                wrap(path, factory) if wrap else factory,
                 get_build(header["build"]),
                 seed=header["seed"],
                 repeat=header["repeat"],
@@ -396,6 +404,36 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     print(format_headline(rebuilt))
     outcome = "written" if args.write else "matches"
     print(f"\n{len(results)} episodes replayed; {stored_path} {outcome}")
+    return EXIT_OK
+
+
+def cmd_export_web(args: argparse.Namespace) -> int:
+    """Write the site's JSON from replayed recordings, or check the committed copy."""
+    from . import web_export
+
+    # The MCP server logs every refused call at INFO, which would bury the result.
+    logging.getLogger("mcp").setLevel(logging.WARNING)
+    root = Path(args.root)
+    try:
+        files = web_export.build_export(root)
+    except web_export.RootMismatch as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except web_export.ExportError as exc:
+        print(f"EXPORT FAILED: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    out_dir = root / web_export.OUT_DIR
+    if args.check:
+        stale = web_export.diff_export(out_dir, files)
+        for line in stale:
+            print(f"STALE: {line}", file=sys.stderr)
+        if stale:
+            print("run `uv run harness export-web` and commit the result", file=sys.stderr)
+            return EXIT_FAILED
+        print(f"{len(files)} files in {out_dir} match the recordings")
+        return EXIT_OK
+    web_export.write_export(out_dir, files)
+    print(f"wrote {len(files)} files to {out_dir}")
     return EXIT_OK
 
 
@@ -468,6 +506,17 @@ def build_parser() -> argparse.ArgumentParser:
     reproduce.add_argument("--headline", default="results/headline.json")
     reproduce.add_argument("--write", action="store_true", help="write the file, do not compare")
     reproduce.set_defaults(func=cmd_reproduce)
+
+    export = sub.add_parser(
+        "export-web", help="write the JSON the static site in web/ is built from"
+    )
+    export.add_argument("--root", default=".", help="repository root (default: current directory)")
+    export.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; exit 1 if the committed JSON differs from a fresh export",
+    )
+    export.set_defaults(func=cmd_export_web)
     return parser
 
 

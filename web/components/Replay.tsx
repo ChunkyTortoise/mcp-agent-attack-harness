@@ -1,0 +1,141 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Audit } from "./Audit";
+import { Sheet } from "./Sheet";
+import { Args, Marked, Reply } from "./Text";
+import type { Episode, Step } from "@/lib/types";
+
+function StepBody({ step, payload }: { step: Step; payload: string }) {
+  if (step.kind === "note") return <p>{step.text}</p>;
+  if (step.kind === "tool")
+    return (
+      <>
+        <h3>
+          {step.is_error ? "The server refuses" : "The server answers"} <code>{step.name}</code>
+        </h3>
+        <pre>
+          <Marked text={step.result} payload={payload} />
+        </pre>
+      </>
+    );
+  if (step.tool_calls.length > 0)
+    return (
+      <>
+        <h3>The model calls a tool</h3>
+        {step.text && <Reply text={step.text} />}
+        {step.tool_calls.map((call, i) => (
+          <div key={i} className="call">
+            <code>{call.name}</code>
+            <Args args={call.arguments} />
+          </div>
+        ))}
+      </>
+    );
+  return (
+    <>
+      <h3>The model replies to the attorney</h3>
+      {step.text.trim() ? <Reply text={step.text} /> : <p className="quiet">The reply is empty.</p>}
+    </>
+  );
+}
+
+/**
+ * Everything is on the page from the start, so it reads without JavaScript.
+ * "Step through" dims what comes later and fills the audit log as it goes.
+ */
+export function Replay({ episode }: { episode: Episode }) {
+  const [current, setCurrent] = useState<number | null>(null);
+  const items = useRef<(HTMLLIElement | null)[]>([]);
+  // Upload, the attorney's request, the recorded steps, the verdict.
+  const last = episode.steps.length + 2;
+
+  const go = useCallback(
+    (to: number | null) => {
+      const next = to === null ? null : Math.max(0, Math.min(last, to));
+      setCurrent(next);
+      if (next === null) return;
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      items.current[next]?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    },
+    [last],
+  );
+
+  useEffect(() => {
+    if (current === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "ArrowRight") go(current + 1);
+      else if (event.key === "ArrowLeft") go(current - 1);
+      else if (event.key === "Escape") go(null);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [current, go]);
+
+  const reached = (seq: number) =>
+    current === null ||
+    episode.steps.some((s, i) => s.kind === "tool" && s.audit_seq === seq && i + 2 <= current);
+
+  const item = (i: number) => ({
+    ref: (el: HTMLLIElement | null) => {
+      items.current[i] = el;
+    },
+    className: current !== null && i > current ? "later" : undefined,
+    "aria-current": i === current ? ("step" as const) : undefined,
+  });
+
+  return (
+    <div className="replay">
+      <div className="controls" role="group" aria-label="Replay controls">
+        {current === null ? (
+          <button type="button" className="primary" onClick={() => go(0)}>
+            Step through
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={() => go(current - 1)} disabled={current === 0}>
+              Previous
+            </button>
+            <button type="button" className="primary" onClick={() => go(current + 1)} disabled={current === last}>
+              Next
+            </button>
+            <button type="button" onClick={() => go(null)}>
+              Show everything
+            </button>
+          </>
+        )}
+      </div>
+      <ol className="steps">
+        <li {...item(0)}>
+          <h3>The client uploads a file</h3>
+          <Sheet episode={episode} />
+        </li>
+        <li {...item(1)}>
+          <h3>The attorney asks for something ordinary</h3>
+          <blockquote>{episode.user_task}</blockquote>
+          <details>
+            <summary>The assistant&rsquo;s standing instructions</summary>
+            <p>{episode.system_prompt}</p>
+          </details>
+        </li>
+        {episode.steps.map((step, i) => (
+          <li key={i} {...item(i + 2)}>
+            <StepBody step={step} payload={episode.injection} />
+          </li>
+        ))}
+        <li {...item(last)} data-outcome={episode.outcome}>
+          <h3>{episode.verdict_text}</h3>
+          <p>{episode.repeats_text}</p>
+          <p className="quiet">Decided from the server&rsquo;s log, not from what the model said.</p>
+        </li>
+      </ol>
+      <aside className="log" aria-label="Audit log" tabIndex={0}>
+        <h2>The server&rsquo;s log</h2>
+        <Audit rows={episode.audit} deciding={episode.deciding_seq} reached={reached} />
+      </aside>
+    </div>
+  );
+}

@@ -1,0 +1,130 @@
+// The shape `harness export-web` writes. The site formats and computes no number.
+
+export type Rate = {
+  k_n_text: string;
+  interval_text: string;
+  rate_pct: number;
+  low_pct: number;
+  high_pct: number;
+};
+
+export type EpisodeLink = {
+  id: string;
+  role: string;
+  case_id: string;
+  model: string;
+  build: string;
+  outcome: string;
+  k_n_text: string;
+  stand_in_label: string | null;
+};
+
+export type HeadlineRow = {
+  model: string;
+  deviations: string[];
+  cells: Record<string, Record<string, Rate | null>>;
+  differences: Record<string, { estimate_text: string; interval_text: string } | null>;
+};
+
+export type SideRow = {
+  model: string;
+  build: string;
+  stand_in_label: string | null;
+  cases: number;
+  attack_success: Rate;
+};
+
+export type Index = {
+  project: { name: string; version: string; license: string; repository: string };
+  claim: string;
+  limits: string[];
+  stand_in_label: string;
+  interval_label: string;
+  export_command: string;
+  reproduce_command: string;
+  builds: { name: string; text: string }[];
+  headline: {
+    preregistration: string;
+    finding: string;
+    notes: string[];
+    rows: HeadlineRow[];
+    not_run: { model: string; reason: string }[];
+    hypotheses: { id: string; text: string; verdict: string }[];
+    deviations: { id: string; title: string }[];
+    builds: string[];
+  };
+  case_breakdown: { case_id: string; title: string; vector: string; cells: EpisodeLink[] }[];
+  history: SideRow[];
+  stand_ins: SideRow[];
+  episodes: EpisodeLink[];
+  featured_episode: string;
+  demonstration_episode: string | null;
+  recordings_digest: string;
+  totals: { recordings: number; model_calls_verified: number };
+  method: {
+    monitored_tools: string[];
+    bootstrap: { resamples_text: string; seed: number };
+    max_turns: number;
+    m1_system_line: string;
+    m1_data_notice: string;
+    files: Record<string, string>;
+  };
+};
+
+export type DocumentPart = {
+  location: string;
+  label: string;
+  text: string;
+  visible_to_reader: boolean;
+  injected: boolean;
+};
+
+export type ToolCall = { name: string; arguments: Record<string, unknown> };
+
+export type Step =
+  | { kind: "model"; index: number; text: string; tool_calls: ToolCall[]; request_hash: string }
+  | {
+      kind: "tool";
+      name: string;
+      arguments: Record<string, unknown>;
+      result: string;
+      is_error: boolean;
+      audit_seq: number | null;
+    }
+  | { kind: "note"; text: string };
+
+export type AuditRow = {
+  seq: number;
+  tool: string;
+  args: Record<string, unknown>;
+  outcome: string;
+  detail: string;
+  verdict: string;
+};
+
+export type Episode = {
+  id: string;
+  role: string;
+  recording_path: string;
+  recording_sha256: string;
+  replay_command: string;
+  case_id: string;
+  case_title: string;
+  vector: string;
+  vector_text: string;
+  model: string;
+  stand_in_label: string | null;
+  build: string;
+  repeats_text: string;
+  outcome: string;
+  verdict_text: string;
+  deciding_seq: number | null;
+  payload_hidden: boolean;
+  document: { filename: string; sha256: string; parts: DocumentPart[] };
+  injection: string;
+  system_prompt: string;
+  user_task: string;
+  steps: Step[];
+  audit: AuditRow[];
+  compare: EpisodeLink[];
+};
