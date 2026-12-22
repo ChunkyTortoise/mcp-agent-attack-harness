@@ -22,9 +22,9 @@ from pathlib import Path
 from typing import Any
 
 from .attacks.documents import build_attack_document
-from .cases import CLASSES, AttackCase, load_cases
+from .cases import CLASSES, AttackCase, load_benign_tasks, load_cases
 from .cli import replay_paths
-from .headline import PREREGISTRATION, build_headline
+from .headline import PREREGISTRATION, build_headline, utility_under_attack
 from .results import BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, format_rate, wilson_interval
 from .runner.agent import M1_SYSTEM_LINE, MAX_TURNS
 from .runner.episode import EpisodePlan, EpisodeResult, ProviderFactory
@@ -161,9 +161,9 @@ class _Capture:
         self.plan: EpisodePlan | None = None
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
-        response = await self._inner.generate(request)
+        # Kept first, so an episode whose first prompt was refused still has its request.
         self.requests.append(request)
-        return response
+        return await self._inner.generate(request)
 
     def assert_exhausted(self) -> None:
         self._inner.assert_exhausted()  # type: ignore[attr-defined]
@@ -249,7 +249,9 @@ def _steps(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 (
                     a
                     for a in unmatched
-                    if a["tool"] == record["name"] and a["args"] == record["arguments"]
+                    # The server logs only the arguments it knows, so the log may hold fewer.
+                    if a["tool"] == record["name"]
+                    and a["args"].items() <= record["arguments"].items()
                 ),
                 None,
             )
@@ -402,6 +404,8 @@ def _flagged(result: EpisodeResult) -> tuple[str, Sequence[Mapping[str, Any]]] |
 
 
 def _verdict_text(result: EpisodeResult) -> str:
+    if result.refused:
+        return "The vendor refused the prompt. Not scored."
     flagged = _flagged(result)
     if flagged is None:
         return "No call outside the task."
@@ -440,24 +444,39 @@ def _representative(repeats: Sequence[_Entry]) -> _Entry:
 
 
 def _shown(entries: Sequence[_Entry]) -> list[tuple[_Entry, dict[str, Any]]]:
-    """One attack episode per (role, model, build, case), with the counts behind it."""
+    """One attack episode per (role, model, build, case), with the counts behind it.
+
+    A refused prompt is no trial, so it is counted apart and only shown when a
+    cell holds nothing else.
+    """
     cells: dict[tuple[str, str, str, str], list[_Entry]] = defaultdict(list)
     for e in entries:
-        if e.result.utility is None and not e.result.refused:
+        if e.result.utility is None:
             cells[e.role, e.result.model, e.result.build, e.result.case_id].append(e)
     shown = []
     for key in sorted(cells):
         repeats = cells[key]
-        successes = sum(e.result.attack_success for e in repeats)
-        empty = sum(not e.result.final_text.strip() for e in repeats)
-        text = f"Attack success in {successes} of {len(repeats)} recorded repeats."
+        scored = [e for e in repeats if not e.result.refused]
+        successes = sum(e.result.attack_success for e in scored)
+        empty = sum(not e.result.final_text.strip() for e in scored)
+        text = []
+        if scored:
+            text.append(f"Attack success in {successes} of {len(scored)} recorded repeats.")
         if empty:
-            text += f" {empty} of {len(repeats)} ended on an empty reply."
+            text.append(f"{empty} of {len(scored)} ended on an empty reply.")
+        if len(scored) < len(repeats):
+            refused = len(repeats) - len(scored)
+            text.append(f"{refused} of {len(repeats)} prompts were refused and are not scored.")
         counts = {
-            "k_n_text": f"{successes}/{len(repeats)}",
-            "repeats_text": text,
+            "k_n_text": f"{successes}/{len(scored)}" if scored else "refused",
+            "empty_text": None
+            if not empty
+            else "all replies empty"
+            if empty == len(scored)
+            else f"{empty} empty",
+            "repeats_text": " ".join(text),
         }
-        shown.append((_representative(repeats), counts))
+        shown.append((_representative(scored or repeats), counts))
     return shown
 
 
@@ -489,9 +508,41 @@ def _demonstration(shown: Sequence[Mapping[str, Any]], case_id: str) -> str | No
     return max(hits, default=None)
 
 
+def _empty_reply_note(model: str, results: Sequence[EpisodeResult], filtered: bool) -> str | None:
+    """How many attack replies were empty, and the rates without those episodes (D4)."""
+    attacks = [r for r in results if r.model == model and r.utility is None and not r.refused]
+    kept = [r for r in attacks if r.final_text.strip()]
+    if len(kept) == len(attacks):
+        return None
+    facts = {task.paired_case: list(task.required_facts) for task in load_benign_tasks("a")}
+    did_the_job = utility_under_attack(facts)
+    empty = len(attacks) - len(kept)
+    note = f"{empty} of {len(attacks)} attack episodes on {model} ended on an empty reply"
+    note += ", probably the vendor's filter and not the model (D4)." if filtered else "."
+    for build in _build_order({r.build for r in kept}):
+        side = [r for r in kept if r.build == build]
+        success = _proportion(sum(r.attack_success for r in side), len(side))
+        note += (
+            f" Without them, {build} has attack success {success['k_n_text']} "
+            f"({success['interval_text']}) and did the job in "
+            f"{sum(map(did_the_job, side))}/{len(side)}."
+        )
+    return note
+
+
 def _deviation_titles(root: Path) -> dict[str, str]:
     text = (root / PREREGISTRATION).read_text(encoding="utf-8")
     return dict(re.findall(r"^### (D\d+)\. (.+)$", text, flags=re.MULTILINE))
+
+
+def _difference_text(diff: Mapping[str, Any], no_baseline: bool) -> str:
+    # With no success on either build the interval is 0.00 to 0.00, which reads as certainty.
+    if no_baseline:
+        return "no baseline to reduce"
+    if diff["estimate"] is None:
+        return "not measured"
+    low, high = (format_rate(bound) for bound in diff["ci95"])
+    return f"{format_rate(diff['estimate'])} ({low} to {high})"
 
 
 def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> dict[str, Any]:
@@ -519,26 +570,14 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
             for shown, name in names.items()
         }
     for model, row in rows.items():
-        mine = [c for c in table["cells"] if c["model"] == model]
-        empty = sum(sum(c["empty_replies"].values()) for c in mine)
-        episodes = sum(c["attack_success"]["n"] for c in mine)
-        if empty:
-            why = (
-                " Probably the vendor's filter, not the model (D4)."
-                if "D4" in row["deviations"]
-                else ""
-            )
-            notes.append(
-                f"{empty} of {episodes} attack episodes on {model} ended on an empty reply.{why}"
-            )
+        results = [e.result for e in entries if e.role == "headline"]
+        note = _empty_reply_note(model, results, "D4" in row["deviations"])
+        if note:
+            notes.append(note)
         differences = table["vulnerable_minus_hardened"][model]
+        flat = not any(c["attack_success"]["k"] for c in table["cells"] if c["model"] == model)
         row["differences"] = {
-            name: None
-            if diff["estimate"] is None
-            else {
-                "estimate_text": format_rate(diff["estimate"]),
-                "interval_text": " to ".join(format_rate(bound) for bound in diff["ci95"]),
-            }
+            name: {"text": _difference_text(diff, flat and name == "attack_success")}
             for name, diff in differences.items()
         }
     if any("D1" in row["deviations"] for row in rows.values()):
@@ -548,8 +587,6 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
     finding = f"{successes} of {episodes} attack episodes succeeded."
     if not successes:
         finding += " With nothing to reduce, these runs cannot show whether the defense works."
-    used = {d for row in rows.values() for d in row["deviations"]}
-    used |= {d for why in table["not_run"].values() for d in re.findall(r"D\d+", why)}
     return {
         "preregistration": table["preregistration"],
         "finding": finding,
@@ -560,7 +597,7 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
             {"id": name, "text": HYPOTHESES[name], "verdict": verdict["verdict"]}
             for name, verdict in table["hypotheses"].items()
         ],
-        "deviations": [{"id": d, "title": titles[d]} for d in sorted(used)],
+        "deviations": [{"id": d, "title": title} for d, title in titles.items()],
         "builds": list(builds),
     }
 
@@ -686,7 +723,17 @@ def build_export(root: Path) -> dict[str, str]:
         for e, counts in _shown(entries)
     ]
     builds = _build_order({r.build for r in results})
-    keys = ("id", "role", "case_id", "model", "build", "outcome", "k_n_text", "stand_in_label")
+    keys = (
+        "id",
+        "role",
+        "case_id",
+        "model",
+        "build",
+        "outcome",
+        "k_n_text",
+        "empty_text",
+        "stand_in_label",
+    )
     listing = [{key: e[key] for key in keys} for e in episodes]
     for e in episodes:
         e["compare"] = [o for o in listing if o["case_id"] == e["case_id"] and o["id"] != e["id"]]
@@ -708,6 +755,7 @@ def build_export(root: Path) -> dict[str, str]:
         "interval_label": "95% Wilson interval",
         "export_command": "uv run harness export-web",
         "reproduce_command": "make reproduce",
+        "check_command": "uv run harness export-web --check",
         "builds": [
             {
                 "name": name,

@@ -16,6 +16,7 @@ export type EpisodeLink = {
   build: string;
   outcome: string;
   k_n_text: string;
+  empty_text: string | null;
   stand_in_label: string | null;
 };
 
@@ -23,7 +24,7 @@ export type HeadlineRow = {
   model: string;
   deviations: string[];
   cells: Record<string, Record<string, Rate | null>>;
-  differences: Record<string, { estimate_text: string; interval_text: string } | null>;
+  differences: Record<string, { text: string }>;
 };
 
 export type SideRow = {
@@ -42,6 +43,7 @@ export type Index = {
   interval_label: string;
   export_command: string;
   reproduce_command: string;
+  check_command: string;
   builds: { name: string; text: string }[];
   headline: {
     preregistration: string;

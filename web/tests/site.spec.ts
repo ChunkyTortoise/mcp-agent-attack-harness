@@ -22,6 +22,18 @@ const views = {
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const mainText = async (page: Page) => squash(await page.locator("main").innerText());
 
+// Digits joined to a letter or hyphen (a05, M1, SHA-256) are names, not numbers.
+const tokens = (text: string) =>
+  (text.match(/(?<![\w.,/-])\d[\d,]*(?:[./]\d+)*(?![\w/-])/g) ?? []).map((n) => n.replace(/,+$/, ""));
+
+/** Numbers in the data's display text. Hashes, token counts and raw fields are left out, or almost any number would pass. */
+function numbersIn(node: unknown, key = ""): string[] {
+  if (/sha256|digest|hash|usage|_pct|seed|flags|seq|index|count|repeat$|schema_version/.test(key)) return [];
+  if (Array.isArray(node)) return node.flatMap((item) => numbersIn(item, key));
+  if (node && typeof node === "object") return Object.entries(node).flatMap(([k, v]) => numbersIn(v, k));
+  return tokens(String(node ?? ""));
+}
+
 for (const [name, path] of Object.entries(views)) {
   test(`${name}: accessible, no sideways scroll, no outside request, no error`, async ({ page }) => {
     const outside: string[] = [];
@@ -46,10 +58,12 @@ for (const [name, path] of Object.entries(views)) {
   test(`${name}: every number shown is in the exported data`, async ({ page }) => {
     await page.goto(path);
     const id = path.startsWith("/replay/") ? path.split("/")[2] : featured.id;
+    const shown = tokens(await mainText(page));
     const data = JSON.stringify(index) + JSON.stringify(episode(id));
-    // Digits joined to a letter or hyphen (a05, M1, SHA-256) are names.
-    const shown = (await mainText(page)).match(/(?<![\w.,/-])\d[\d,]*(?:[./]\d+)*(?![\w/-])/g) ?? [];
     expect(shown.filter((n) => !new RegExp(`(?<!\\d)${n.replace(/[.]/g, "\\.")}(?!\\d)`).test(data))).toEqual([]);
+    // Stricter: the number must be in text meant for display, not in a hash or a token count.
+    const known = new Set([...numbersIn(index), ...numbersIn(episode(id))]);
+    expect(shown.filter((n) => !known.has(n))).toEqual([]);
   });
 }
 
@@ -83,6 +97,12 @@ test("the case table links every count to its recording", async ({ page }) => {
   }
 });
 
+test("cells with empty replies say so", async ({ page }) => {
+  await page.goto("/");
+  const empty = index.case_breakdown.flatMap((item) => item.cells).filter((cell) => cell.empty_text);
+  await expect(page.locator(".cases .empty")).toHaveText(empty.map((cell) => cell.empty_text!));
+});
+
 test("scripted stand-ins are labeled wherever they appear, and never open the site", async ({ page }) => {
   expect(featured.stand_in_label).toBeNull();
   await page.goto("/");
@@ -101,13 +121,16 @@ test("stepping through fills the log and ends on the verdict", async ({ page }) 
   const rows = page.locator(".log .audit li");
   await expect(rows).toHaveCount(demo.audit.length);
   await page.getByRole("button", { name: "Step through" }).click();
+  await expect(page.getByRole("button", { name: "Next" })).toBeFocused();
   await expect(page.locator(".log .audit li:not(.pending)")).toHaveCount(0);
   const steps = demo.steps.length + 2;
   for (let i = 0; i < steps; i++) await page.keyboard.press("ArrowRight");
   await expect(page.locator(".log .audit li:not(.pending)")).toHaveCount(demo.audit.length);
   await expect(page.locator('[aria-current="step"]')).toContainText(demo.verdict_text);
   await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("status")).toHaveText(demo.verdict_text);
+  await page.getByRole("button", { name: "Show everything" }).click();
+  await expect(page.getByRole("button", { name: "Step through" })).toBeFocused();
   await expect(page.locator(".later")).toHaveCount(0);
 });
 

@@ -163,7 +163,7 @@ export default function Home() {
 
       <section aria-labelledby="cases">
         <h2 id="cases">Every attack, by case</h2>
-        <p>Successes out of repeats. Each count opens the recording behind it.</p>
+        <p>Successes out of repeats. Each count opens the recording behind it. An empty reply is not the same as resisting.</p>
         <div className="scroll" tabIndex={0} role="region" aria-label="Results by case">
           <table className="cases">
             <thead>
@@ -175,6 +175,7 @@ export default function Home() {
                       <span className="mono">{row.model.split("/").at(-1)}</span>
                       <br />
                       {build.name}
+                      <span className="quiet"> {row.deviations.join(", ")}</span>
                     </th>
                   )),
                 )}
@@ -192,13 +193,14 @@ export default function Home() {
                           {cell ? (
                             <Link
                               href={`/replay/${cell.id}/`}
-                              aria-label={`${cell.k_n_text}, ${row.model}, ${build.name}: ${item.title}`}
+                              aria-label={`${cell.k_n_text}${cell.empty_text ? `, ${cell.empty_text}` : ""}, ${row.model}, ${build.name}: ${item.title}`}
                             >
                               {cell.k_n_text}
                             </Link>
                           ) : (
                             "no recording"
                           )}
+                          {cell?.empty_text && <span className="stand-in empty"> {cell.empty_text}</span>}
                         </td>
                       );
                     }),

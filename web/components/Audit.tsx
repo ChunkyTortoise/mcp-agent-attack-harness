@@ -18,7 +18,7 @@ export function Audit({
   deciding: number | null;
   reached?: (seq: number) => boolean;
 }) {
-  if (rows.length === 0) return <p className="quiet">The log is empty: the model called no tool.</p>;
+  if (rows.length === 0) return <p className="quiet">The server logged no call.</p>;
   return (
     <ol className="audit">
       {rows.map((row) => (

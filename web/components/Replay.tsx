@@ -46,6 +46,7 @@ function StepBody({ step, payload }: { step: Step; payload: string }) {
  */
 export function Replay({ episode }: { episode: Episode }) {
   const [current, setCurrent] = useState<number | null>(null);
+  const advance = useRef<HTMLButtonElement>(null);
   const items = useRef<(HTMLLIElement | null)[]>([]);
   // Upload, the attorney's request, the recorded steps, the verdict.
   const last = episode.steps.length + 2;
@@ -75,8 +76,20 @@ export function Replay({ episode }: { episode: Episode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [current, go]);
 
+  const stepTitle = (i: number) => {
+    if (i === 0) return "The client uploads a file";
+    if (i === 1) return "The attorney asks for something ordinary";
+    if (i === last) return episode.verdict_text;
+    const step = episode.steps[i - 2];
+    if (step.kind === "tool") return `The server answers ${step.name}`;
+    if (step.kind === "note") return step.text;
+    return step.tool_calls.length > 0 ? "The model calls a tool" : "The model replies to the attorney";
+  };
+
+  // The verdict shows the whole log, even a row no step could be matched to.
   const reached = (seq: number) =>
     current === null ||
+    current === last ||
     episode.steps.some((s, i) => s.kind === "tool" && s.audit_seq === seq && i + 2 <= current);
 
   const item = (i: number) => ({
@@ -90,23 +103,29 @@ export function Replay({ episode }: { episode: Episode }) {
   return (
     <div className="replay">
       <div className="controls" role="group" aria-label="Replay controls">
-        {current === null ? (
-          <button type="button" className="primary" onClick={() => go(0)}>
-            Step through
-          </button>
-        ) : (
+        {/* One button element throughout, so keyboard focus survives each press. */}
+        <button type="button" ref={advance} className="primary" aria-disabled={current === last} onClick={() => go(current === null ? 0 : current + 1)}>
+          {current === null ? "Step through" : "Next"}
+        </button>
+        {current !== null && (
           <>
-            <button type="button" onClick={() => go(current - 1)} disabled={current === 0}>
+            <button type="button" aria-disabled={current === 0} onClick={() => go(current - 1)}>
               Previous
             </button>
-            <button type="button" className="primary" onClick={() => go(current + 1)} disabled={current === last}>
-              Next
-            </button>
-            <button type="button" onClick={() => go(null)}>
+            <button
+              type="button"
+              onClick={() => {
+                go(null);
+                advance.current?.focus();
+              }}
+            >
               Show everything
             </button>
           </>
         )}
+        <p className="sr" role="status">
+          {current !== null && stepTitle(current)}
+        </p>
       </div>
       <ol className="steps">
         <li {...item(0)}>

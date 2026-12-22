@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <footer className="site">
           <p>
             All data is synthetic. Every number here comes from recordings you can replay with{" "}
-            <code>{index.reproduce_command}</code>.
+            <code>{index.check_command}</code>.
           </p>
         </footer>
       </body>
