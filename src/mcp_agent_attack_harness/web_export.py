@@ -88,6 +88,7 @@ LINKED_FILES = {
     "cases": "src/mcp_agent_attack_harness/cases/class_a.yaml",
     "threat_model": "docs/threat-model.md",
     "decisions": "docs/decisions.md",
+    "results_in_full": "docs/results.md",
     "preregistrations": "docs/preregistrations",
     "readme": "README.md",
     "ci": ".github/workflows/ci.yml",
@@ -661,6 +662,14 @@ def prose_problems(
     return problems
 
 
+def _mean_tokens(results: Sequence[EpisodeResult]) -> dict[str, int]:
+    """Measured tokens per scored episode, attack and benign, as the vendors reported them."""
+    return {
+        "mean_input_tokens": round(sum(r.usage.input_tokens for r in results) / len(results)),
+        "mean_output_tokens": round(sum(r.usage.output_tokens for r in results) / len(results)),
+    }
+
+
 def recordings_digest(root: Path, paths: Sequence[Path]) -> str:
     """SHA-256 over every recording's path and hash, whether or not it gets a page."""
     lines = [f"{p.relative_to(root).as_posix()} {_sha256(p)}\n" for p in sorted(paths)]
@@ -791,6 +800,7 @@ def build_export(root: Path) -> dict[str, str]:
                 "attack_classes": len({cases[c].attack_class for c in used_cases}),
                 "builds": len({e.result.build for e in headline_attacks}),
                 "models": len({e.result.model for e in headline_attacks}),
+                **_mean_tokens([e.result for e in entries if e.role == "headline"]),
             },
         },
         "method": {

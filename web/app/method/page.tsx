@@ -12,6 +12,7 @@ const FILES: [string, string][] = [
   ["cases", "The attack cases"],
   ["stand_ins", "The scripted stand-ins"],
   ["web_export", "How this site's data is built"],
+  ["results_in_full", "Results in full"],
   ["threat_model", "Threat model"],
   ["decisions", "Design decisions"],
 ];

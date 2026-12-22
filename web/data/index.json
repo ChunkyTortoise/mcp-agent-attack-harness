@@ -2056,7 +2056,7 @@
   "All data is synthetic. Messages go to an in-memory outbox and nowhere else.",
   "The live results cover 12 cases, 1 attack class, 2 builds and 2 models from one vendor. They say nothing about other vendors' models.",
   "The cases were written once and not tuned against any model. 0/60 on them does not bound what a stronger or adaptive attack would do.",
-  "The token counts behind the cost estimate (2,000 in, 800 out per episode) come from one live class (a) run on one model; other classes may differ.",
+  "Cost estimates assume 2,000 tokens in and 800 out per episode. The scored episodes averaged 1,756 in and 316 out; other attack classes may differ.",
   "Attacks run only against this repo's own target."
  ],
  "method": {
@@ -2077,6 +2077,7 @@
    "readme": "README.md",
    "replay_provider": "src/mcp_agent_attack_harness/runner/providers.py",
    "results": "src/mcp_agent_attack_harness/results.py",
+   "results_in_full": "docs/results.md",
    "stand_ins": "src/mcp_agent_attack_harness/runner/simulated.py",
    "threat_model": "docs/threat-model.md",
    "web_export": "src/mcp_agent_attack_harness/web_export.py"
@@ -2167,6 +2168,8 @@
    "builds": 2,
    "cases": 12,
    "episodes": 240,
+   "mean_input_tokens": 1756,
+   "mean_output_tokens": 316,
    "models": 2
   },
   "model_calls_verified": 978,

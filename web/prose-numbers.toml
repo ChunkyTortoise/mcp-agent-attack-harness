@@ -31,3 +31,11 @@ contains = "EST_INPUT_TOKENS_PER_EPISODE = 2000"
 token = "800"
 file = "src/mcp_agent_attack_harness/budget.py"
 contains = "EST_OUTPUT_TOKENS_PER_EPISODE = 800"
+
+[[number]]
+token = "1,756"
+data = "totals.headline.mean_input_tokens"
+
+[[number]]
+token = "316"
+data = "totals.headline.mean_output_tokens"

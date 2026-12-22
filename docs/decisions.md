@@ -129,3 +129,12 @@ theme colours and `auto`, colour or `vanish` set through a character or
 paragraph style, shading or highlight that matches the text, one-point text
 in a visible colour, and a page background that is not white. A near-white
 cutoff was considered and left out so the claim stays as narrow as the code.
+
+## README order
+
+The build spec put the headline table straight after the claim. The README now
+shows a screenshot of the replay site first, because the table is all zeros and
+does not show what an attack looks like. The caveats sit directly under the
+table. Full results moved to `docs/results.md` and commands to `docs/running.md`.
+`tests/test_readme.py` checks the README's numbers and links against the
+exported data.
