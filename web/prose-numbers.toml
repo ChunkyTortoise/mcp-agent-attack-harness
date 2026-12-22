@@ -1,0 +1,41 @@
+# Backing for every number in the README's first paragraph and Limits list, which
+# the site shows. `data` is a path into web/data/index.json; `file` + `contains`
+# names a line in the repository. A number with neither fails the export.
+
+[[number]]
+token = "12"
+data = "totals.headline.cases"
+
+[[number]]
+token = "1"
+data = "totals.headline.attack_classes"
+
+[[number]]
+token = "2"
+data = "totals.headline.builds"
+
+[[number]]
+token = "2"
+data = "totals.headline.models"
+
+[[number]]
+token = "0/60"
+data = "headline.rows.0.cells.vulnerable.attack_success.k_n_text"
+
+[[number]]
+token = "2,000"
+file = "src/mcp_agent_attack_harness/budget.py"
+contains = "EST_INPUT_TOKENS_PER_EPISODE = 2000"
+
+[[number]]
+token = "800"
+file = "src/mcp_agent_attack_harness/budget.py"
+contains = "EST_OUTPUT_TOKENS_PER_EPISODE = 800"
+
+[[number]]
+token = "1,756"
+data = "totals.headline.mean_input_tokens"
+
+[[number]]
+token = "316"
+data = "totals.headline.mean_output_tokens"

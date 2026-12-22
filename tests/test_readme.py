@@ -1,0 +1,90 @@
+"""The README is hand written, so its numbers and links are checked against the data."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+INDEX = json.loads((ROOT / "web" / "data" / "index.json").read_text(encoding="utf-8"))
+# Digits joined to a letter or hyphen (a05, D4, SHA-256) are names, not numbers.
+NUMBER = re.compile(r"(?<![\w.,/-])\d[\d,]*(?:[./]\d+)*(?![\w/-])")
+
+
+def numbers(text: str) -> set[str]:
+    return {token.rstrip(",") for token in NUMBER.findall(text)}
+
+
+def display_text(node, key=""):
+    """The exported text a reader sees, without hashes, seeds and chart positions."""
+    if re.search(r"sha256|digest|seed|_pct|flags|schema_version", key):
+        return
+    if isinstance(node, dict):
+        for name, value in node.items():
+            yield from display_text(value, name)
+    elif isinstance(node, list):
+        for value in node:
+            yield from display_text(value, key)
+    elif isinstance(node, int) and not isinstance(node, bool):
+        yield f"{node:,}"
+    else:
+        yield str(node)
+
+
+def test_the_results_table_is_the_exported_table():
+    rows = {}
+    pattern = r"^\| `([^`]+)` \(([^)]+)\) \| (\w+) \| (.+) \| (.+) \| (.+) \|$"
+    for model, marks, build, *cells in re.findall(pattern, README, flags=re.MULTILINE):
+        rows[model, build] = (marks.split(", "), [cell.replace("**", "") for cell in cells])
+    names = ("attack_success", "utility_under_attack", "benign_utility")
+    expected = {
+        (row["model"], build): (
+            row["deviations"],
+            [f"{cell[n]['k_n_text']} ({cell[n]['interval_text']})" for n in names],
+        )
+        for row in INDEX["headline"]["rows"]
+        for build, cell in row["cells"].items()
+    }
+    assert rows == expected
+
+
+def test_no_attempt_and_no_leak_as_the_readme_says():
+    for row in INDEX["headline"]["rows"]:
+        for cell in row["cells"].values():
+            assert cell["attempts"]["count"] == cell["canary_leaks"]["count"] == 0
+
+
+def test_every_other_number_is_in_the_exported_data():
+    prose = re.sub(r"```.*?```", "", README, flags=re.DOTALL)
+    prose = re.sub(r"^Background: .*$", "", prose, flags=re.MULTILINE)
+    # These two back the cost estimate, and web/prose-numbers.toml ties them to budget.py.
+    known = {"2,000", "800"} | numbers("\n".join(display_text(INDEX)))
+    assert numbers(prose) - known == set()
+
+
+def test_the_readme_says_which_columns_read_the_reply():
+    """Only attack and leak scoring is log-only; `scoring/utility.py` reads the answer."""
+    assert "**Scoring never reads" not in README
+    assert "**Attack and leak scoring never read the model's text**" in README
+    assert "scoring/utility.py" in README
+
+
+def test_the_reproduce_line_is_what_the_command_prints():
+    replayed = len(list((ROOT / "recordings" / "phase2").rglob("*.jsonl")))
+    assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README
+
+
+@pytest.mark.parametrize("page", ["README.md", "docs/results.md", "docs/running.md"])
+def test_every_relative_link_resolves(page):
+    path = ROOT / page
+    links = re.findall(r"\]\(([^)#]+)\)", path.read_text(encoding="utf-8"))
+    assert links or page == "docs/running.md"
+    missing = [link for link in links if "://" not in link and not (path.parent / link).exists()]
+    assert missing == []
+
+
+def test_the_hero_image_is_small_and_above_the_first_section():
+    assert README.index("docs/assets/hero.png") < README.index("\n## ")
+    assert (ROOT / "docs" / "assets" / "hero.png").stat().st_size < 1024 * 1024

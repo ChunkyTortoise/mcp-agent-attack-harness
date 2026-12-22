@@ -1,0 +1,3 @@
+# Same 7 day release cooldown the Python side uses (uv exclude-newer), in minutes.
+minimumReleaseAge: 10080
+onlyBuiltDependencies: []

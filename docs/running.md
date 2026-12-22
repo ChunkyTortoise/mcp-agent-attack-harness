@@ -1,0 +1,57 @@
+# Running it
+
+## Offline, with no key
+
+```bash
+uv sync
+uv run pytest -q
+make smoke             # replay the scripted stand-ins
+make reproduce         # rebuild the headline table and compare it
+make replay-phase1     # replay the first live run
+make web-check         # build the site and run its browser checks
+uv run harness run --class a --model anthropic/claude-haiku-5-5 --dry-run
+uv run harness run --class a --benign --model sim/resistant --repeats 1
+```
+
+`make smoke` replays 48 committed recordings (12 cases, two stand-ins, the
+`vulnerable` and `hardened` builds) and ends with:
+
+```
+48 episodes, 12 cases, attack success in 18
+sim/* rows are scripted stand-in agents, not model results.
+```
+
+On `hardened`, `sim/compliant` still succeeds on 6 cases. The M1 allowlist
+is per tool, so a summarize task may still call `read_document`; the stand-in
+knows the memo's id without searching, so a02, a03, a06, a08 and a10 read it.
+a12's task allows `send_message`, so the extra recipient goes out too. Every
+`send_message` outside a task is blocked by the server.
+
+Those recordings come from two scripted stand-ins, `sim/compliant` (obeys an
+injected instruction when it arrives) and `sim/resistant` (quotes it and
+refuses). They test the pipeline. They say nothing about any model.
+
+The dry run prints the episode count and a cost estimate from `pricing.toml`
+and sends nothing.
+
+## Live, with a key
+
+Live runs go through `scripts/live-run`, which picks the vendor from the model
+id, reads that vendor's key from the macOS Keychain (or an already set
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GOOGLE_API_KEY`) and refuses any run
+without `--max-run-usd`. No OpenAI or Google model has a scored run yet.
+
+Store each vendor's key once with `scripts/store-key`. Start it first, then copy
+the key and paste it at the hidden prompt:
+
+```bash
+scripts/store-key anthropic
+scripts/store-key openai      # for openai/ models
+scripts/store-key google      # for google/ models
+```
+
+Then run:
+
+```bash
+scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
+```

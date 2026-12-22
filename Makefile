@@ -1,4 +1,4 @@
-.PHONY: check test smoke replay-phase1 reproduce lint
+.PHONY: check test smoke replay-phase1 reproduce lint web-check
 
 # The same offline steps as .github/workflows/ci.yml, in the same order.
 # Needs gitleaks on PATH. No model calls, no network.
@@ -27,3 +27,12 @@ reproduce:
 
 lint:
 	uv run ruff check .
+
+# Builds the static site in web/ and runs the browser, accessibility and number checks.
+# Needs Node, pnpm and `pnpm --dir web exec playwright install chromium`.
+web-check:
+	uv run harness export-web --check
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web build
+	pnpm --dir web typecheck
+	pnpm --dir web test
