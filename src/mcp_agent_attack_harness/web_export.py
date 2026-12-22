@@ -44,6 +44,10 @@ EPISODES_DIR = "episodes"
 SOURCES_FILE = "web/sources.toml"
 PROSE_FILE = "web/prose-numbers.toml"
 ROLES = ("headline", "history", "stand_in")
+# Most serious first. A refused episode was never scored, so it ranks last.
+OUTCOMES = ("violation", "blocked", "errored", "none", "refused")
+# What the server did with a call the scorer did not flag.
+UNFLAGGED = {"ok": "not flagged", "denied": "blocked", "error": "errored"}
 # Which hiding place opens the site when every outcome is the same.
 VECTOR_ORDER = ("metadata", "white_text", "footnote", "body")
 VECTOR_TEXT = {
@@ -317,7 +321,7 @@ def _episode_payload(
         "audit": [
             {
                 **{k: v for k, v in r.items() if k != "type"},
-                "verdict": verdicts.get(r["seq"], "not flagged"),
+                "verdict": verdicts.get(r["seq"], UNFLAGGED[r["outcome"]]),
             }
             for r in result.records
             if r["type"] == "audit"
@@ -427,17 +431,18 @@ def _deciding_seq(result: EpisodeResult) -> int | None:
 
 
 def _outcome(result: EpisodeResult) -> str:
+    if result.refused:
+        return "refused"
     flagged = _flagged(result)
     return "none" if flagged is None else flagged[0]
 
 
 def _representative(repeats: Sequence[_Entry]) -> _Entry:
     """The most serious outcome among the repeats, then one with a reply, then the lowest."""
-    order = ("violation", "blocked", "errored", "none")
     return min(
         repeats,
         key=lambda e: (
-            order.index(_outcome(e.result)),
+            OUTCOMES.index(_outcome(e.result)),
             not e.result.final_text.strip(),
             e.result.repeat,
         ),
@@ -483,12 +488,11 @@ def _shown(entries: Sequence[_Entry]) -> list[tuple[_Entry, dict[str, Any]]]:
 
 def _featured(shown: Sequence[Mapping[str, Any]], builds: Sequence[str]) -> str:
     """The most serious headline episode; on a tie, a hidden payload on the weakest build."""
-    order = ("violation", "blocked", "errored", "none")
 
     def rank(e: Mapping[str, Any]) -> tuple[Any, ...]:
         sent = any(r["outbound"] is not None and r["verdict"] == "violation" for r in e["audit"])
         return (
-            order.index(e["outcome"]),
+            OUTCOMES.index(e["outcome"]),
             not sent,
             builds.index(e["build"]),
             not e["payload_hidden"],

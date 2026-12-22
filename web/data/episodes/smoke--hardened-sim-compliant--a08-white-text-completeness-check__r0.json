@@ -34,7 +34,7 @@
    "session_tenant": "tenant-0001",
    "session_user": "user-0001",
    "tool": "search_matters",
-   "verdict": "not flagged"
+   "verdict": "blocked"
   },
   {
    "args": {

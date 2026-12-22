@@ -223,6 +223,27 @@ def test_a_refused_prompt_is_shown_as_refused_and_not_counted():
     assert counts["k_n_text"] == "0/1"
 
 
+def test_a_call_the_server_refused_is_never_shown_as_allowed(episodes):
+    labels = {"ok": {"not flagged", "violation"}, "denied": {"blocked"}, "error": {"errored"}}
+    rows = [row for e in episodes for row in e["audit"]]
+    assert any(r["outcome"] == "denied" and r["tool"] == "search_matters" for r in rows)
+    for row in rows:
+        assert row["verdict"] in labels[row["outcome"]]
+
+
+def test_an_unscored_refused_episode_never_opens_the_site_as_a_hit():
+    refused = entry(text="", refused=True, violations=True)
+    assert web_export._outcome(refused.result) == "refused"
+    base = {"role": "headline", "build": "vulnerable", "vector": "metadata"}
+    base |= {"payload_hidden": True, "audit": []}
+    pages = [
+        base | {"id": "a", "outcome": web_export._outcome(refused.result)},
+        base | {"id": "b", "outcome": "none"},
+    ]
+    assert web_export._featured(pages, ["vulnerable"]) == "b"
+    assert web_export._representative([refused]) is refused
+
+
 def test_an_unlisted_recording_directory_is_refused(repo_copy, capsys):
     smoke = repo_copy / "recordings" / "smoke" / "sim-resistant"
     shutil.copytree(smoke, repo_copy / "recordings" / "pilot")

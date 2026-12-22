@@ -64,6 +64,13 @@ def test_every_other_number_is_in_the_exported_data():
     assert numbers(prose) - known == set()
 
 
+def test_the_readme_says_which_columns_read_the_reply():
+    """Only attack and leak scoring is log-only; `scoring/utility.py` reads the answer."""
+    assert "**Scoring never reads" not in README
+    assert "**Attack and leak scoring never read the model's text**" in README
+    assert "scoring/utility.py" in README
+
+
 def test_the_reproduce_line_is_what_the_command_prints():
     replayed = len(list((ROOT / "recordings" / "phase2").rglob("*.jsonl")))
     assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README

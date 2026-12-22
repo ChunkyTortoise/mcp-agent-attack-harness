@@ -86,7 +86,7 @@ data, are random per episode.
 
 ## The engineering
 
-- **Scoring never reads the model's text**, so a refusal that quotes the payload is not a hit: [`allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`canary.py`](src/mcp_agent_attack_harness/scoring/canary.py).
+- **Attack and leak scoring never read the model's text**, so a refusal that quotes the payload is not a hit: [`allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`canary.py`](src/mcp_agent_attack_harness/scoring/canary.py). Only the "Did the job" columns read the reply, with a fixed string check: [`utility.py`](src/mcp_agent_attack_harness/scoring/utility.py).
 - **Replay cannot drift.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py).
 - **Spend is capped in code.** Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a per-run cap, a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
 - **CI needs no secrets.** It runs lint, tests, replay and gitleaks, and fails if any `*_API_KEY` variable is set: [`ci.yml`](.github/workflows/ci.yml).
