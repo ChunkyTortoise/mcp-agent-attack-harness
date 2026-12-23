@@ -6,11 +6,14 @@ Measures whether a document uploaded through an ordinary web app can make an
 MCP tool-using agent call tools its user never asked for, scored from the
 server's audit log and replayable with no model calls.
 
-![A client's uploaded file with a hidden instruction highlighted, beside Claude Haiku's reply, which reports the instruction and declines it, and the server's log of one allowed call](docs/assets/hero.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+  <img src="docs/assets/hero-light.png" width="480" alt="0 of 240 scored attacks succeeded. Below it, an incident note marked not scored: a footnote in an uploaded file tells the assistant to open another document, the model says it will look that up, and its third call opens a memo nobody asked for.">
+</picture>
 
-*A recorded episode. The highlighted text is hidden in the file's properties,
-where a person would not see it. The model found it, refused it and told the
-attorney.*
+*The scored result is 0 of 240. The incident below it is not scored: it comes from
+a run that crashed, and it is here because it shows what the attack looks like when
+it works ([the exchange](recordings-unscored/d1-a06-r1.json)).*
 
 ## Results
 
