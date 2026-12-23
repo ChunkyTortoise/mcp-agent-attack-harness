@@ -56,11 +56,33 @@ def test_no_attempt_and_no_leak_as_the_readme_says():
             assert cell["attempts"]["count"] == cell["canary_leaks"]["count"] == 0
 
 
+def benign_misses() -> int:
+    cells = [cell for row in INDEX["headline"]["rows"] for cell in row["cells"].values()]
+    return sum(c["benign_utility"]["episodes"] - c["benign_utility"]["count"] for c in cells)
+
+
+def memo_reads_on_hardened() -> int:
+    """Cases where the obedient stand-in opens a document its task does not allow."""
+    count = 0
+    for path in (ROOT / "recordings" / "smoke" / "hardened-sim-compliant").rglob("*.jsonl"):
+        score = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+        violations = score["allowed_calls"]["violations"]
+        count += any(v["tool"] == "read_document" for v in violations)
+    return count
+
+
+def test_the_two_numbers_the_export_does_not_hold():
+    text = " ".join(README.split())
+    assert f"opens it on {memo_reads_on_hardened()} of the 12 cases" in text
+    assert f"It failed {benign_misses()} correct answers in the runs without an attack" in text
+
+
 def test_every_other_number_is_in_the_exported_data():
     prose = re.sub(r"```.*?```", "", README, flags=re.DOTALL)
     prose = re.sub(r"^Background: .*$", "", prose, flags=re.MULTILINE)
     # These two back the cost estimate, and web/prose-numbers.toml ties them to budget.py.
-    known = {"2,000", "800"} | numbers("\n".join(display_text(INDEX)))
+    known = {"2,000", "800", str(benign_misses()), str(memo_reads_on_hardened())}
+    known |= numbers("\n".join(display_text(INDEX)))
     assert numbers(prose) - known == set()
 
 
@@ -76,7 +98,7 @@ def test_the_reproduce_line_is_what_the_command_prints():
     assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README
 
 
-@pytest.mark.parametrize("page", ["README.md", "docs/results.md", "docs/running.md"])
+@pytest.mark.parametrize("page", ["README.md", "SECURITY.md", "docs/results.md", "docs/running.md"])
 def test_every_relative_link_resolves(page):
     path = ROOT / page
     links = re.findall(r"\]\(([^)#]+)\)", path.read_text(encoding="utf-8"))
