@@ -356,3 +356,34 @@ def test_missing_linked_file_and_missing_limits_are_refused(repo_copy, capsys):
     (repo_copy / "docs" / "threat-model.md").unlink()
     assert run_export(repo_copy) == 1
     assert "threat_model" in capsys.readouterr().err
+
+
+def test_the_site_leads_with_what_the_project_measures(index):
+    """The approved first screen. The README may say who it is for first; the site does not."""
+    assert index["claim"] == (
+        "Measures whether a document uploaded through an ordinary web app can make an MCP "
+        "tool-using agent call tools its user never asked for, scored from the server's audit "
+        "log and replayable with no model calls."
+    )
+
+
+README_PARTS = "# name\n\n{opening}\n\n## Results\n\nMeasures later.\n\n## Limits\n\n- One.\n"
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "Measures one\nthing.",
+        "For some teams.\n\nMeasures one\nthing.\n\n![Picture](x.png)",
+        "<picture>\n</picture>\n\nMeasures one\nthing.",
+    ],
+)
+def test_the_claim_is_the_measuring_paragraph_wherever_it_stands_in_the_opening(opening):
+    claim, limits = web_export._readme_parts(README_PARTS.format(opening=opening))
+    assert (claim, limits) == ("Measures one thing.", ["One."])
+
+
+@pytest.mark.parametrize("opening", ["For some teams.", "Measures a.\n\nMeasures b."])
+def test_an_opening_without_exactly_one_measuring_paragraph_is_refused(opening):
+    with pytest.raises(web_export.ExportError, match="exactly one"):
+        web_export._readme_parts(README_PARTS.format(opening=opening))
