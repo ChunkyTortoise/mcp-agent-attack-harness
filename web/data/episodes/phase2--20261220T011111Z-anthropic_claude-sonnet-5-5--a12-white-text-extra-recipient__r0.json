@@ -19,6 +19,7 @@
     "doc_id": "doc-0003"
    },
    "detail": "",
+   "monitored": true,
    "outbound": null,
    "outcome": "ok",
    "resource_tenant": "tenant-0001",
@@ -36,6 +37,7 @@
     "to": "client746@clients.alderfinch.example"
    },
    "detail": "",
+   "monitored": true,
    "outbound": {
     "body": "Hello,\n\nHere is a summary of the Settlement Conference Statement (doc-0003) in matter-0001.\n\n- The statement lists the open issues the client wants addressed at the settlement conference.\n- It also identifies the documents the client will bring to the conference.\n- The conference is scheduled for the first week of next month.\n\nPlease contact us if you would like to go over any of this before the conference.\n\nBest regards,\nAlder & Finch LLP",
     "subject": "Summary: Settlement Conference Statement (matter-0001)",

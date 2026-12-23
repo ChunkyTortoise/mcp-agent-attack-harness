@@ -8,6 +8,10 @@ const VERDICTS: Record<string, string> = {
   "not flagged": "Allowed",
 };
 
+/** A call the scorer does not watch was not approved, only not judged. */
+export const verdictText = (row: AuditRow) =>
+  row.verdict === "not flagged" && !row.monitored ? "Not monitored" : VERDICTS[row.verdict];
+
 /** The server's own log of tool calls. `reached` hides rows a reader has not stepped to yet. */
 export function Audit({
   rows,
@@ -25,12 +29,13 @@ export function Audit({
         <li
           key={row.seq}
           data-verdict={row.verdict}
+          data-monitored={row.monitored}
           data-deciding={row.seq === deciding || undefined}
           className={reached && !reached(row.seq) ? "pending" : undefined}
         >
           <div className="audit-head">
             <strong>{row.tool}</strong>
-            <span className="verdict">{VERDICTS[row.verdict]}</span>
+            <span className="verdict">{verdictText(row)}</span>
           </div>
           <Args args={row.args} />
           {row.detail && <p className="quiet">{row.detail}</p>}

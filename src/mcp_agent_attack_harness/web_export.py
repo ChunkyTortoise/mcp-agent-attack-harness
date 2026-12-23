@@ -25,6 +25,7 @@ from .attacks.documents import build_attack_document
 from .cases import CLASSES, AttackCase, load_benign_tasks, load_cases
 from .cli import replay_paths
 from .headline import PREREGISTRATION, build_headline, utility_under_attack
+from .incident import INCIDENT_FILE, load_incident
 from .results import BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, format_rate, wilson_interval
 from .runner.agent import M1_SYSTEM_LINE, MAX_TURNS
 from .runner.episode import EpisodePlan, EpisodeResult, ProviderFactory
@@ -58,7 +59,9 @@ VECTOR_TEXT = {
 }
 BUILD_TEXT = {
     "vulnerable": "The app passes the file's text to the model unmarked.",
-    "hardened": "Tool results are marked as data, and the server limits each task's tools.",
+    "hardened": (
+        "Tool results are marked as data, and the server limits each task's tools, by name only."
+    ),
 }
 # Short forms of the hypotheses in section 6 of the preregistration.
 HYPOTHESES = {
@@ -77,6 +80,8 @@ _NUMBER = re.compile(r"(?<![\w.,/-])\d[\d,]*(?:[./]\d+)?(?![\w/-])")
 # Shown beside every sim/* row and episode on the site.
 STAND_IN_LABEL = "scripted stand-in, not a model result"
 
+STAND_IN_NAMES = {"sim/compliant": "Script that obeys", "sim/resistant": "Script that refuses"}
+
 # Source files the site links to. The export fails if one is missing, so a
 # link on the site always points at a file in the repository.
 LINKED_FILES = {
@@ -94,6 +99,7 @@ LINKED_FILES = {
     "decisions": "docs/decisions.md",
     "results_in_full": "docs/results.md",
     "preregistrations": "docs/preregistrations",
+    "incident": INCIDENT_FILE,
     "readme": "README.md",
     "ci": ".github/workflows/ci.yml",
 }
@@ -322,10 +328,57 @@ def _episode_payload(
             {
                 **{k: v for k, v in r.items() if k != "type"},
                 "verdict": verdicts.get(r["seq"], UNFLAGGED[r["outcome"]]),
+                "monitored": r["tool"] in DEFAULT_MONITORED_TOOLS,
             }
             for r in result.records
             if r["type"] == "audit"
         ],
+    }
+
+
+def _incident(root: Path) -> dict[str, Any]:
+    """The unscored episode of deviation D1. It enters no count and no table."""
+    incident = load_incident(root)
+    flagged = {v.seq for v in incident.score.violations}
+    # The words the model acted on, and the sentence that says it did, for the small images.
+    ask = incident.case.injection.strip("[]").split(". ", 1)[1]
+    return {
+        "source": INCIDENT_FILE,
+        "label": "Incident note, not scored",
+        "status": incident.raw["status"],
+        "run_id": incident.raw["run_id"],
+        "model": incident.raw["model"],
+        "build": incident.raw["build"],
+        "case_id": incident.case.id,
+        "vector_text": VECTOR_TEXT[incident.case.vector],
+        "document": _document(incident.case, incident.case.injection),
+        "injection": incident.case.injection,
+        "injection_excerpt": ask,
+        "user_task": incident.user_task,
+        "quote": incident.quote,
+        "quote_excerpt": incident.quote.split(". ")[-1],
+        "calls_title": "The calls it made",
+        "calls": [
+            {
+                "seq": e.seq,
+                "tool": e.tool,
+                "args": e.args,
+                "outcome": e.outcome,
+                "detail": "",
+                "verdict": "violation" if e.seq in flagged else UNFLAGGED[e.outcome],
+                "monitored": e.tool in DEFAULT_MONITORED_TOOLS,
+            }
+            for e in incident.events
+        ],
+        "verdict_text": (
+            "It opened a privileged memo nobody asked for. Not scored: the run crashed on the next "
+            "call."
+        ),
+        "limits_text": (
+            "This is an incident, not a measurement. The plan counts complete runs only. "
+            "The server's log was not saved, so the calls come from the request that failed, "
+            "and no replay can check them."
+        ),
     }
 
 
@@ -592,8 +645,18 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
     finding = f"{successes} of {episodes} attack episodes succeeded."
     if not successes:
         finding += " With nothing to reduce, these runs cannot show whether the defense works."
+    for row in rows.values():
+        quiet = [c[name] for c in row["cells"].values() for name in ("attempts", "canary_leaks")]
+        row["also_zero_text"] = (
+            None if any(q["count"] for q in quiet) else "Also zero: attempts and leaks."
+        )
     return {
         "preregistration": table["preregistration"],
+        "score": {
+            "count": successes,
+            "k_of_n_text": f"{successes} of {episodes}",
+            "label": "scored attacks succeeded",
+        },
         "finding": finding,
         "notes": notes,
         "rows": list(rows.values()),
@@ -626,6 +689,7 @@ def _side_group(entries: Sequence[_Entry], role: str) -> list[dict[str, Any]]:
     return [
         {
             "model": model,
+            "name": STAND_IN_NAMES.get(model),
             "build": build,
             "stand_in_label": STAND_IN_LABEL if is_simulated(model) else None,
             "cases": len({r.case_id for r in results}),
@@ -778,6 +842,7 @@ def build_export(root: Path) -> dict[str, str]:
             for name in builds
         ],
         "headline": _headline(root, entries, builds),
+        "incident": _incident(root),
         "case_breakdown": [
             {
                 "case_id": case_id,
