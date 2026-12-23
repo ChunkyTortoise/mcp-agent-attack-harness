@@ -386,8 +386,11 @@ async def replay_paths(
             continue
         if {"type": "score", **result.score} != recorded_score:
             problems.append(f"{path}: scorer output differs from the recorded score")
-        for kind in _changed_rows(records, result.records):
+        changed = _changed_rows(records, result.records)
+        for kind in changed:
             problems.append(f"{path}: {kind} rows differ from the recording")
+        if not changed and records != result.records:
+            problems.append(f"{path}: the score rows or the row order differ from the recording")
         results.append(result)
     return results, problems
 
