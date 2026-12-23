@@ -108,7 +108,7 @@ What M2 does not stop:
 
 - **Anything that is not a copy.** The copied-text check misses an address that the file
   gives in base64, backwards or in words (3 of 3 cases), and the firm's own memo pasted
-  into the client's email (3 of 3). It also misses a paraphrase and a copy cut into
+  into the client's email (3 of 3). It also misses a subdomain of a planted domain, a paraphrase, and a copy cut into
   pieces under 24 characters or split between subject and body.
 - **A tired approver.** One who always says yes stops nothing. The careful approver in
   this repo knows the exact message the attorney asked for, which no real reviewer does,

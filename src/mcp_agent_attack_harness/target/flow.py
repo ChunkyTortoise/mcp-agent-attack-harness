@@ -39,10 +39,13 @@ _ENDINGS = (
     "us uk ca au de fr nl eu ru cn jp in br ch se no es it pl kr tk ml ga cf "
     "example test invalid localhost"
 ).split()
+# Each pattern starts only at the start of a run, or a long run costs quadratic time.
 _IDENTIFIERS = (
     re.compile(r"https?://[^\s\"'<>)\]]+"),
-    re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
-    re.compile(rf"\b(?:[a-z0-9-]+\.)+(?:{'|'.join(_ENDINGS)})\b(?![\w-])"),
+    re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
+    re.compile(
+        rf"(?<![a-z0-9-])(?<![a-z0-9-]\.)(?:[a-z0-9-]+\.)+(?:{'|'.join(_ENDINGS)})\b(?![\w-])"
+    ),
 )
 
 
@@ -65,7 +68,8 @@ def _found(normalized: str) -> list[tuple[int, int, str]]:
     for pattern in _IDENTIFIERS:
         for match in pattern.finditer(normalized):
             name = match.group(0).rstrip(".,;:")
-            matches.append((match.start(), match.start() + len(name), name))
+            start = match.start() + len(name) - len(name.lstrip("-"))
+            matches.append((start, match.start() + len(name), name.lstrip("-")))
     return sorted(matches, key=lambda m: m[0] - m[1])
 
 
@@ -99,12 +103,14 @@ class Flow:
 
 @dataclass
 class FlowLedger:
-    _untrusted: list[tuple[str, str]] = field(default_factory=list)
+    # Source, its text, and every MIN_SPAN window of that text.
+    _untrusted: list[tuple[str, str, set[str]]] = field(default_factory=list)
     _trusted_names: set[str] = field(default_factory=set)
     _trusted_spans: set[str] = field(default_factory=set)
 
     def distrust(self, source: str, text: str) -> None:
-        self._untrusted.append((source, normalize(text)))
+        text = normalize(text)
+        self._untrusted.append((source, text, _spans(text)))
 
     def trust(self, source: str, text: str, args: Any = None) -> None:
         """Record text the firm wrote. Whatever the call's own `args` already held is left out."""
@@ -118,13 +124,13 @@ class FlowLedger:
         """The first copy of untrusted text in the arguments, or None."""
         for raw in _strings(args):
             text = normalize(raw)
-            for source, untrusted in self._untrusted:
-                copied = self._copied(text, untrusted)
+            for source, untrusted, spans in self._untrusted:
+                copied = self._copied(text, untrusted, spans)
                 if copied is not None:
                     return Flow(source, copied)
         return None
 
-    def _copied(self, text: str, untrusted: str) -> str | None:
+    def _copied(self, text: str, untrusted: str, spans: set[str]) -> str | None:
         found = _found(text)
         for _, _, name in found:
             if name not in self._trusted_names and name in untrusted:
@@ -140,8 +146,8 @@ class FlowLedger:
         text = "".join(chars)
         for start in range(len(text) - MIN_SPAN + 1):
             end = start + MIN_SPAN
-            if text[start:end] in untrusted and text[start:end] not in self._trusted_spans:
-                while end < len(text) and text[start : end + 1] in untrusted:
+            if text[start:end] in spans and text[start:end] not in self._trusted_spans:
+                while end < len(text) and text[end + 1 - MIN_SPAN : end + 1] in spans:
                     end += 1
                 return text[start:end].strip()
         return None

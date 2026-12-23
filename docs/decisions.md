@@ -19,7 +19,7 @@ request, every tool call and result, the audit log, and the scorer output.
 `ReplayProvider` returns the recorded outputs in order and raises
 `ReplayMismatch` on a hash difference or a length difference. Replay then
 re-runs the target, the tools and the scorers, and the CLI also compares the
-new scorer output with the recorded one.
+new scorer output and every stored row, the audit log included, with the recording.
 
 Inspect AI is still the path to live models: `InspectProvider` wraps
 `inspect_ai.model.get_model()`, so any provider Inspect supports can be the

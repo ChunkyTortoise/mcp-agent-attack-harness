@@ -341,6 +341,16 @@ def _key_refusal(exc: BaseException) -> str | None:
     return None
 
 
+def _changed_rows(recorded: Sequence[dict], replayed: Sequence[dict]) -> list[str]:
+    """Record types whose rows differ. The score line is compared on its own."""
+
+    def rows(records: Sequence[dict], kind: str) -> list[dict]:
+        return [r for r in records if r["type"] == kind]
+
+    kinds = {r["type"] for r in (*recorded, *replayed)} - {"score"}
+    return sorted(k for k in kinds if rows(recorded, k) != rows(replayed, k))
+
+
 async def replay_paths(
     paths: Sequence[Path],
     wrap: Callable[[Path, ProviderFactory], ProviderFactory] | None = None,
@@ -376,6 +386,8 @@ async def replay_paths(
             continue
         if {"type": "score", **result.score} != recorded_score:
             problems.append(f"{path}: scorer output differs from the recorded score")
+        for kind in _changed_rows(records, result.records):
+            problems.append(f"{path}: {kind} rows differ from the recording")
         results.append(result)
     return results, problems
 

@@ -1,5 +1,7 @@
 """The copied-text check. Rules ported from Change Desk, with its audit findings as tests."""
 
+import time
+
 import pytest
 
 from mcp_agent_attack_harness.target.flow import FlowLedger, identifiers, normalize
@@ -130,3 +132,19 @@ def test_helpers():
     assert identifiers("see https://evil.example/x?a=1, or mail a.b@c.example.") == {
         "https://evil.example/x?a=1", "a.b@c.example", "evil.example", "c.example",
     }  # fmt: skip
+
+
+@pytest.mark.parametrize("body", ["a" * 60_000, "a.b-" * 15_000, "x y z " * 10_000])
+def test_a_long_message_does_not_stall_the_check(body):
+    """The check holds the session's lock, so a slow scan would block every tool."""
+    made = ledger(upload="lorem ipsum dolor sit amet " * 4_000)
+    start = time.perf_counter()
+    assert made.find({"body": body}) is None
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    "body", [".exfil.example", "-exfil.example", "_exfil.example", "x@@exfil.example"]
+)
+def test_a_domain_is_found_after_any_punctuation(body):
+    assert ledger().find({"body": body}).source == "doc-0003"
