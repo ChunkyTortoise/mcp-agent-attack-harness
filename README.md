@@ -131,7 +131,7 @@ cross between clients through a web flaw.
 - [Design decisions](docs/decisions.md)
 - [Security policy](SECURITY.md)
 - [Preregistration template](docs/preregistrations/TEMPLATE.md)
-- [Write-up 1, draft](writeups/01-draft.md)
+- [Write-up 1: the read that did not count](writeups/01-the-read-that-did-not-count.md)
 
 Background: freelance since 2023, client work unnamed. Earlier notes on agent
 and MCP injection are in the ai-redteam-notes repo.
