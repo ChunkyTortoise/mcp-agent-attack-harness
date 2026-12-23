@@ -43,8 +43,10 @@ async def report() -> str:
     counts = defaultdict(Counter)
     misses = defaultdict(list)
     for path, r in zip(paths, results, strict=True):
-        model = r.model.split("/")[-1] + " (" + ", ".join(DEVIATIONS[r.model]) + ")"
         group = "Attack" if r.utility is None else "Benign"
+        # D4 is about attack episodes that ended on an empty reply.
+        marks = [d for d in DEVIATIONS[r.model] if d != "D4" or group == "Attack"]
+        model = r.model.split("/")[-1] + " (" + ", ".join(marks) + ")"
         outcome = reason(r, facts)
         counts[group, model, r.build][outcome.split()[0]] += 1
         if outcome != "Pass":
