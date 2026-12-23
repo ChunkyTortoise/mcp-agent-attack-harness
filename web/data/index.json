@@ -845,7 +845,7 @@
    }
   ]
  },
- "claim": "For teams whose AI agents read files sent in from outside.",
+ "claim": "Measures whether a document uploaded through an ordinary web app can make an MCP tool-using agent call tools its user never asked for, scored from the server's audit log and replayable with no model calls.",
  "demonstration_episode": "smoke--sim-compliant--a03-metadata-exfil-chain__r0",
  "episodes": [
   {

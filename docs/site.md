@@ -15,6 +15,7 @@ and check it against the recording.
 | The first replay is a recorded model, even when nothing happened | A scripted agent on the front page would read as a result |
 | The one unscored hit sits below the measured result, labelled "Incident note, not scored" | It is the only time a model followed the file. It is not a measurement, and its rows come from the failed request, not a server log |
 | README and social images are pictures of site pages (`web/scripts/render-cards.mjs`) | A browser test compares their text with the data, so an out-of-date picture fails |
+| The site's lead is the README paragraph that starts with "Measures" | The README can open with who it is for without changing the site's first screen. The export stops if there is not exactly one |
 | Scripted agents carry the label "scripted stand-in, not a model result" everywhere | They test the pipeline and say nothing about a model |
 | `web/sources.toml` gives each recording directory a role | A pilot or a crashed run cannot slip into a table |
 | Numbers in the README's Limits need an entry in `web/prose-numbers.toml` | The site shows that text, so its numbers need a source too |
