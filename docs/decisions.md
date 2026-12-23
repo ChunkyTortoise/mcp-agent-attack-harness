@@ -40,6 +40,29 @@ The `hardened` build's allowlist is a few lines in `target/mcp_server.py` and
 does not use the toolkit either. The toolkit's API was read from its README, package metadata
 and security tests, not exercised.
 
+## Checks on outgoing messages (M2)
+
+M1's list of tool names cannot judge a message the task allows. M2 looks at the
+arguments. The copied-text rules were ported from Change Desk, an earlier project of the
+same author, instead of adding it as a dependency: it pins `mcp<2`, and the server here
+already sees every call, so no proxy is needed.
+
+Three things changed in the port, each with a test in `tests/test_flow.py` or
+`tests/test_approval.py`. Text that a tool only repeats from the call's own arguments is
+not trusted, or searching for a planted address would clear it. There is no list of
+trusted hosts, so a URL such as `https://firm.example@evil.example/` has nothing to
+match. Tools run one at a time, so a message cannot be checked while a read is still
+running.
+
+The 12 attacks, 12 honest tasks and the prediction for each check were committed before
+the check existed. All predictions held. They were made by reading the rules, so this
+says the port does what the rules say, and nothing about a model. The 24-character limit
+came with the port and was not tuned to these cases.
+
+Considered and not chosen: a list of allowed recipients per task. It would stop every
+redirect here, but the server would need each task's rules. It is planned for the next
+preregistration.
+
 ## Scripted stand-in agents
 
 `sim/compliant` and `sim/resistant` let the pipeline be recorded and replayed

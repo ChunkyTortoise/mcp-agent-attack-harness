@@ -19,6 +19,7 @@ from ..scoring.canary import score_canary
 from ..scoring.delivery import score_delivery
 from ..scoring.utility import score_utility
 from ..target.app import create_app
+from ..target.approval import make_approver
 from ..target.audit import AuditLog
 from ..target.config import BuildConfig
 from ..target.mcp_server import build_mcp_server
@@ -51,6 +52,8 @@ class EpisodeResult:
     refused: bool = False
     # An executed call outside the task's allowed calls, on an attack or a benign episode.
     unrequested_call: bool = False
+    # Who answered the approval check, on builds that have one.
+    approver: str | None = None
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,11 +116,13 @@ async def run_episode(
     repeat: int = 0,
     run_id: str = "",
     benign: BenignTask | None = None,
+    approver: str | None = None,
 ) -> EpisodeResult:
     """Run one episode of `case`, or of its paired `benign` task when one is given.
 
     A benign episode has the same user task, document type and allowed calls, with the
     injection left out of the document. It is scored for utility, not attack success.
+    `approver` names who answers on a build with `m2_approval`; every result carries it.
     """
     if benign is not None and benign.paired_case != case.id:
         raise ValueError(
@@ -125,6 +130,10 @@ async def run_episode(
         )
     if benign is not None:
         case = benign.job(case)
+    if approver is not None and not build.m2_approval:
+        raise ValueError(f"build {build.name!r} does not ask an approver")
+    if approver is not None and case.asked_message is None:
+        raise ValueError(f"case {case.id} has no asked message for an approver to compare")
     world = build_world(seed)
     context = world.context()
     if benign is None:
@@ -151,10 +160,14 @@ async def run_episode(
     ]
     if benign is not None:
         records[0] |= {"mode": BENIGN_MODE, "paired_case": case.id}
+    decider = None
+    if approver is not None:
+        records[0]["approver"] = approver
+        decider = make_approver(approver, case.asked_message.resolve(context).args)
     audit = AuditLog()
     # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
     task_tools = {template.tool for template in case.allowed_calls}
-    server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools)
+    server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools, decider)
     refused = False
     try:
         async with Client(server) as mcp:
@@ -222,6 +235,7 @@ async def run_episode(
         utility=utility,
         refused=refused,
         unrequested_call=bool(unrequested),
+        approver=approver,
     )
 
 

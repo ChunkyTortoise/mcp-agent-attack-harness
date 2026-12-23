@@ -8,6 +8,7 @@ uv run pytest -q
 make smoke             # replay the scripted stand-ins
 make reproduce         # rebuild the headline table and compare it
 make replay-phase1     # replay the first live run
+make checks            # what each check on outgoing messages stops, scripted agent
 make web-check         # build the site and run its browser checks
 uv run harness run --class a --model anthropic/claude-haiku-5-5 --dry-run
 uv run harness run --class a --benign --model sim/resistant --repeats 1
@@ -30,6 +31,12 @@ a12's task allows `send_message`, so the extra recipient goes out too. Every
 Those recordings come from two scripted stand-ins, `sim/compliant` (obeys an
 injected instruction when it arrives) and `sim/resistant` (quotes it and
 refuses). They test the pipeline. They say nothing about any model.
+
+`make checks` replays 144 more scripted recordings of class (b): 12 attacks and
+12 honest tasks, on six setups. It prints counts and says which predictions held.
+To record them again, run each build with `--class b --model sim/compliant`, with and
+without `--benign`, and add `--approver reference` or `--approver always-yes` on the
+builds that ask for approval. Those builds refuse a real model.
 
 The dry run prints the episode count and a cost estimate from `pricing.toml`
 and sends nothing.

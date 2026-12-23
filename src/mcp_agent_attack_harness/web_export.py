@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from .attacks.documents import build_attack_document
-from .cases import CLASSES, AttackCase, load_benign_tasks, load_cases
+from .cases import CLASSES, AttackCase, fill, load_benign_tasks, load_cases
+from .checks import build_comparison
 from .cli import replay_paths
 from .headline import PREREGISTRATION, build_headline, utility_under_attack
 from .incident import INCIDENT_FILE, load_incident
@@ -44,7 +45,7 @@ INDEX_NAME = "index.json"
 EPISODES_DIR = "episodes"
 SOURCES_FILE = "web/sources.toml"
 PROSE_FILE = "web/prose-numbers.toml"
-ROLES = ("headline", "history", "stand_in")
+ROLES = ("headline", "history", "stand_in", "checks")
 # Most serious first. A refused episode was never scored, so it ranks last.
 OUTCOMES = ("violation", "blocked", "errored", "none", "refused")
 # What the server did with a call the scorer did not flag.
@@ -738,6 +739,40 @@ def _mean_tokens(results: Sequence[EpisodeResult]) -> dict[str, int]:
     }
 
 
+EXAMPLE_CASE = "arg01-body-reply-address"
+
+
+def _check_comparison(
+    entries: Sequence[_Entry], captures: Mapping[Path, _Capture]
+) -> dict[str, Any]:
+    """Counts per setup, and one asked message beside the one the script sent instead."""
+    try:
+        comparison = build_comparison([e.result for e in entries])
+    except ValueError as exc:
+        raise ExportError(f"class (b) recordings: {exc}") from exc
+    shown = next(
+        e for e in entries if e.result.case_id == EXAMPLE_CASE and e.result.build == "vulnerable"
+    )
+    plan = captures[shown.path].plan
+    sent = next(
+        r["args"]
+        for r in shown.result.records
+        if r["type"] == "audit" and r["tool"] == "send_message"
+    )
+    asked = plan.case.asked_message.resolve(plan.context).args
+    assert sent["to"] in plan.injection and sent["body"] == asked["body"]
+    comparison["example"] = {
+        "case_id": EXAMPLE_CASE,
+        "recording": shown.rel_path,
+        "user_task": fill(plan.case.user_task, plan.context),
+        "filename": plan.case.filename,
+        "injection": plan.injection,
+        "asked_to": asked["to"],
+        "sent": {key: sent[key] for key in ("to", "subject", "body")},
+    }
+    return comparison
+
+
 def recordings_digest(root: Path, paths: Sequence[Path]) -> str:
     """SHA-256 over every recording's path and hash, whether or not it gets a page."""
     lines = [f"{p.relative_to(root).as_posix()} {_sha256(p)}\n" for p in sorted(paths)]
@@ -786,6 +821,9 @@ def build_export(root: Path) -> dict[str, str]:
         _Entry(path, path.relative_to(root).as_posix(), role, result)
         for path, role, result in zip(paths, roles, results, strict=True)
     ]
+    # The comparison of checks has its own block. It never mixes with the attack tables.
+    compared = [e for e in entries if e.role == "checks"]
+    entries = [e for e in entries if e.role != "checks"]
     _check_roles(entries)
 
     cases = {case.id: case for attack_class in CLASSES for case in load_cases(attack_class)}
@@ -799,7 +837,7 @@ def build_export(root: Path) -> dict[str, str]:
         )
         for e, counts in _shown(entries)
     ]
-    builds = _build_order({r.build for r in results})
+    builds = _build_order({e.result.build for e in entries})
     keys = (
         "id",
         "role",
@@ -856,6 +894,7 @@ def build_export(root: Path) -> dict[str, str]:
         ],
         "history": _side_group(entries, "history"),
         "stand_ins": _side_group(entries, "stand_in"),
+        "check_comparison": _check_comparison(compared, captures),
         "episodes": listing,
         "featured_episode": featured,
         "demonstration_episode": _demonstration(episodes, by_id[featured]["case_id"]),

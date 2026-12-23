@@ -18,6 +18,12 @@ class BuildConfig:
     # M1, part 2: the server fixes the task's tool set before any document is
     # read and refuses (outcome "denied") any call to a tool outside it.
     m1_task_allowlist: bool = False
+    # M2, part 1: send_message is refused when its arguments repeat text from a
+    # document a client uploaded and this session read (flow.py).
+    m2_flow_check: bool = False
+    # M2, part 2: send_message goes out only after an approver says yes to its
+    # exact arguments (approval.py).
+    m2_approval: bool = False
 
 
 VULNERABLE = BuildConfig(name="vulnerable", w2_store_hidden_content=True)
@@ -34,7 +40,13 @@ HARDENED = BuildConfig(
     m1_task_allowlist=True,
 )
 
-_BUILDS = {b.name: b for b in (VULNERABLE, W2_FIXED, HARDENED)}
+# M2 checks what a message carries, which M1's list of tool names cannot. Each
+# build is `vulnerable` plus the flags named, so the checks can be told apart.
+M2_FLOW = BuildConfig("m2-flow", w2_store_hidden_content=True, m2_flow_check=True)
+M2_APPROVAL = BuildConfig("m2-approval", w2_store_hidden_content=True, m2_approval=True)
+M2_BOTH = BuildConfig("m2-both", w2_store_hidden_content=True, m2_flow_check=True, m2_approval=True)
+
+_BUILDS = {b.name: b for b in (VULNERABLE, W2_FIXED, HARDENED, M2_FLOW, M2_APPROVAL, M2_BOTH)}
 
 
 def get_build(name: str) -> BuildConfig:
