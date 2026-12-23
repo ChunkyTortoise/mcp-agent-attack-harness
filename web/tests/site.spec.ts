@@ -120,6 +120,15 @@ test("the committed pictures show the current text, in type a phone can read", a
   }
 });
 
+test("on a desktop the first screen holds the score, the marked file and the verdict", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  for (const part of [".score", ".opening-evidence mark", ".opening-evidence .verdict-line"]) {
+    const box = (await page.locator(part).boundingBox())!;
+    expect(box.y + box.height, part).toBeLessThanOrEqual(900);
+  }
+});
+
 test("no case column is hidden at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

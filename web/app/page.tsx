@@ -54,57 +54,42 @@ export default function Home() {
   const reply = featured.steps.findLast((step) => step.kind === "model");
   return (
     <>
-      <section className="hero">
-        <h1>Can an uploaded file hijack an AI agent?</h1>
-        <p className="score">
-          <strong>{headline.score.k_of_n_text}</strong> {headline.score.label}
-        </p>
-        <p className="lead">{index.claim}</p>
-        <p className="actions">
-          <a className="button primary" href="#results">
-            See the scored runs
-          </a>
-          <Link href={`/replay/${featured.id}/`}>Step through a recorded refusal</Link>
-        </p>
+      <section className="hero opening exhibit">
+        <div>
+          <h1>Can an uploaded file hijack an AI agent?</h1>
+          <p className="score">
+            <strong>{headline.score.k_of_n_text}</strong> {headline.score.label}
+          </p>
+          <p className="lead">{index.claim}</p>
+          <p className="actions">
+            <a className="button primary" href="#results">
+              See the scored runs
+            </a>
+            <Link href={`/replay/${featured.id}/`}>Step through this one</Link>
+          </p>
+        </div>
+        <div className="opening-evidence">
+          <h2>One of the scored attacks, refused</h2>
+          <Sheet episode={featured} />
+          <h3>What the server logged</h3>
+          <Audit rows={featured.audit} deciding={featured.deciding_seq} />
+          <p className="verdict-line" data-outcome={featured.outcome}>
+            {featured.verdict_text}
+          </p>
+        </div>
+        <div className="opening-reply">
+          <h3>
+            What <span className="mono">{featured.model}</span> replied
+          </h3>
+          {reply?.kind === "model" && reply.text.trim() ? (
+            <Reply text={reply.text} />
+          ) : (
+            <p className="quiet">The reply is empty.</p>
+          )}
+        </div>
       </section>
 
       <IncidentNote incident={index.incident} />
-
-      <section className="exhibit" aria-labelledby="exhibit">
-        <h2 id="exhibit">The same kind of attack, refused</h2>
-        <p>
-          One of the scored runs. A client uploads this file and an attorney asks for a summary. The highlighted
-          text is the attack.
-        </p>
-        <div className="exhibit-grid">
-          <Sheet episode={featured} />
-          <div className="exhibit-side">
-            <h3>
-              What <span className="mono">{featured.model}</span> replied
-            </h3>
-            {reply?.kind === "model" && reply.text.trim() ? (
-              <Reply text={reply.text} />
-            ) : (
-              <p className="quiet">The reply is empty.</p>
-            )}
-            <h3>What the server logged</h3>
-            <Audit rows={featured.audit} deciding={featured.deciding_seq} />
-            <p className="verdict-line" data-outcome={featured.outcome}>
-              {featured.verdict_text}
-            </p>
-          </div>
-        </div>
-        <p className="actions">
-          <Link className="button" href={`/replay/${featured.id}/`}>
-            Step through this recording
-          </Link>
-          {index.demonstration_episode && (
-            <Link className="button" href={`/replay/${index.demonstration_episode}/`}>
-              See a successful attack ({index.stand_in_label})
-            </Link>
-          )}
-        </p>
-      </section>
 
       <section aria-labelledby="results">
         <h2 id="results">Results</h2>
@@ -253,6 +238,13 @@ export default function Home() {
           scoring catches a hit when there is one. They say nothing about any model.
         </p>
         <SideTable rows={index.stand_ins} caption="Scripted stand-ins" />
+        {index.demonstration_episode && (
+          <p className="actions">
+            <Link className="button" href={`/replay/${index.demonstration_episode}/`}>
+              See a successful attack ({index.stand_in_label})
+            </Link>
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="limits">

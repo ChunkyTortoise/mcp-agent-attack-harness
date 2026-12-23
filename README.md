@@ -44,7 +44,9 @@ make reproduce
   `vulnerable` build, there was nothing to reduce.
 - **One hit is not in it.** A Haiku run crashed on an adapter bug and was
   restarted, as the plan allows. In the crashed run the model had already
-  opened the privileged memo, which would have counted as a success (D1).
+  opened the privileged memo, which would have counted as a success (D1). The
+  [exchange](recordings-unscored/d1-a06-r1.json) is in this repo. It cannot be
+  replayed, and the server's own log of it was not saved.
 - **Part of Sonnet's zero is probably the vendor's filter.** 14 of its 120
   attack episodes ended on an empty reply. Without them the cells read 0/51 and
   0/55, both 0.00 to 0.07 (D4).
