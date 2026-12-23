@@ -62,6 +62,7 @@ export type Index = {
   case_breakdown: { case_id: string; title: string; vector: string; cells: EpisodeLink[] }[];
   history: SideRow[];
   stand_ins: SideRow[];
+  check_comparison: CheckComparison;
   episodes: EpisodeLink[];
   featured_episode: string;
   demonstration_episode: string | null;
@@ -74,6 +75,20 @@ export type Index = {
     m1_system_line: string;
     m1_data_notice: string;
     files: Record<string, string>;
+  };
+};
+
+export type CheckComparison = {
+  example: {
+    filename: string;
+    asked_to: string;
+    sent: { to: string; subject: string; body: string };
+  };
+  figure: {
+    label: string;
+    rows: { label: string; cells: { outcome: string; count_text: string }[]; honest_text: string }[];
+    missed: string[];
+    lesson: string | null;
   };
 };
 

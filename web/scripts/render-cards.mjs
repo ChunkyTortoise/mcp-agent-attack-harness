@@ -11,6 +11,8 @@ const PORT = 4199;
 const CARDS = [
   { name: "hero-light", path: "/card/", scheme: "light", scale: 2 },
   { name: "hero-dark", path: "/card/", scheme: "dark", scale: 2 },
+  { name: "checks-light", path: "/card/checks/", scheme: "light", scale: 2 },
+  { name: "checks-dark", path: "/card/checks/", scheme: "dark", scale: 2 },
   { name: "social", path: "/card/social/", scheme: "light", scale: 1 },
 ];
 

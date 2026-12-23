@@ -17,6 +17,7 @@ and check it against the recording.
 | Scripted agents carry the label "scripted stand-in, not a model result" everywhere | They test the pipeline and say nothing about a model |
 | `web/sources.toml` gives each recording directory a role | A pilot or a crashed run cannot slip into a table |
 | Numbers in the README's Limits need an entry in `web/prose-numbers.toml` | The site shows that text, so its numbers need a source too |
+| The comparison of checks sits below the measured results and prints counts, not bars | A bar would read as a rate, and 12 scripted cases are not one. Its label is inside the picture too, so a crop keeps it |
 
 Considered and not chosen: a Streamlit app (needs a running server, and adds
 nothing for recorded data) and a table in the README alone (cannot show the

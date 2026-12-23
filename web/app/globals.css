@@ -149,7 +149,23 @@ li { margin-bottom: 0.4rem; }
 .opening-evidence .payload { margin-top: 1rem; }
 .opening-evidence .verdict-line { margin-bottom: 0; }
 
+/* What each check stops */
+.checks { display: grid; gap: 2rem 2.5rem; margin-top: 1.5rem; }
+.checks > div { min-width: 0; }
+.checks-label { font-weight: 600; }
+.message { margin: 0; max-width: none; background: var(--paper); padding: 1.25rem; box-shadow: 0 1px 2px rgb(20 33 43 / 0.18), 0 14px 34px -16px rgb(20 33 43 / 0.32); }
+.message dt { font-size: 0.875rem; color: var(--quiet); }
+.message dd { margin: 0 0 0.9rem; overflow-wrap: anywhere; }
+.message dd:last-child { margin-bottom: 0; }
+.message-note { margin-top: 1rem; }
+.checks-lesson { margin-top: 2rem; }
+.no-approver { display: block; font-size: 0.875rem; color: var(--quiet); }
+.outcome { display: block; font-size: 1.3125rem; line-height: 1.3; font-weight: 600; color: var(--allowed); }
+.outcome[data-sent="true"] { color: var(--violation); }
+
 @media (min-width: 60rem) {
+  .checks { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .message { padding: 2rem; }
   .opening { grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr); }
   .opening-evidence { grid-column: 2; grid-row: 1 / 3; }
   .exhibit-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; }
@@ -173,6 +189,13 @@ li { margin-bottom: 0.4rem; }
   .cases th[scope="row"] { grid-column: 1 / -1; font-weight: 600; max-width: none; }
   .cases th[scope="row"], .cases td { padding: 0; border: 0; }
   .cases td::before { content: attr(data-label); display: block; font-size: 0.875rem; color: var(--quiet); }
+  .checks .checks-table, .checks .checks-table tbody, .checks .checks-table tr, .checks .checks-table th[scope="row"], .checks .checks-table td { display: block; }
+  .checks .checks-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .checks .checks-table tr { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+  .checks .checks-table th[scope="row"], .checks .checks-table td { padding: 0; border: 0; }
+  .checks .checks-table th[scope="row"] { font-size: 1.2rem; font-weight: 600; }
+  .checks .checks-table td { margin-top: 0.6rem; }
+  .checks .checks-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.875rem; color: var(--quiet); }
 }
 
 /* Pictures: docs/assets, taken by web/scripts/render-cards.mjs. GitHub shows the README one about 324px
@@ -197,3 +220,12 @@ main:has(.card) { max-width: none; }
 .card.social .card-tag { border: 0; padding: 0; }
 .card.social .card-calls { margin-top: 24px; font-size: 24px; }
 .audit li[data-monitored="false"] .verdict, .card-calls li[data-monitored="false"] .verdict { color: var(--quiet); }
+.card.checks-card { display: block; margin: 0; }
+.checks-card h1 { font-size: 40px; font-weight: 600; line-height: 1.2; margin-bottom: 20px; }
+.checks-card .checks-label { color: var(--quiet); font-size: 26px; margin-bottom: 24px; }
+.checks-card .checks-count { font-weight: 600; }
+.checks-card th, .checks-card td { padding: 14px 16px 14px 0; font-size: 26px; line-height: 1.3; }
+.checks-card strong { font-size: 40px; }
+.checks-card .no-approver { font-size: 26px; }
+.checks-card thead th { color: var(--quiet); }
+.checks-card tbody th { font-weight: 600; }

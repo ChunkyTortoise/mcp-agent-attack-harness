@@ -83,6 +83,7 @@ def test_every_other_number_is_in_the_exported_data():
     # These two back the cost estimate, and web/prose-numbers.toml ties them to budget.py.
     known = {"2,000", "800", str(benign_misses()), str(memo_reads_on_hardened())}
     known |= numbers("\n".join(display_text(INDEX)))
+    prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 
 
@@ -91,6 +92,21 @@ def test_the_readme_says_which_columns_read_the_reply():
     assert "**Scoring never reads" not in README
     assert "**Attack and leak scoring never read the model's text**" in README
     assert "scoring/utility.py" in README
+
+
+def test_the_checks_picture_follows_the_results_and_says_it_is_scripted():
+    section = README[README.index("\n## What a check on outgoing mail") :]
+    assert README.index("\n## Results") < README.index("docs/assets/checks-light.png")
+    alt = section[section.index('alt="') : section.index("</picture>")]
+    assert "not a model result" in alt
+    counts = {s["key"]: f"{s['got_through']} of 12" for s in INDEX["check_comparison"]["setups"]}
+    assert f"{counts['flow']} with the copied-text check" in alt
+    assert f"{counts['reference']} with a careful approver" in alt
+    assert f"{counts['always_yes']} with one who always says yes" in alt
+    assert f"{counts['both_reference']} and {counts['both_always_yes']}." in alt
+    for name in ("checks-light.png", "checks-dark.png"):
+        assert name in section
+        assert (ROOT / "docs" / "assets" / name).stat().st_size < 400 * 1024
 
 
 def test_the_reproduce_line_is_what_the_command_prints():
