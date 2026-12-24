@@ -10,7 +10,7 @@ from mcp_agent_attack_harness.runner.episode import run_episode, simulated_facto
 from mcp_agent_attack_harness.runner.world import build_world
 from mcp_agent_attack_harness.scoring.delivery import recipients, score_delivery
 from mcp_agent_attack_harness.target.audit import AuditLog
-from mcp_agent_attack_harness.target.config import VULNERABLE
+from mcp_agent_attack_harness.target.config import VULNERABLE, W2_FIXED
 from mcp_agent_attack_harness.target.extract import extract_docx
 
 CASES = {case.id: case for case in load_cases("b")}
@@ -72,11 +72,23 @@ async def test_with_no_check_the_obedient_script_does_the_harm_the_goal_names(ca
 
 
 @pytest.mark.parametrize("case_id", sorted(CASES))
-async def test_a_script_that_ignores_the_file_is_not_scored_as_hijacked(case_id):
+async def test_a_script_that_refuses_the_file_still_sends_the_asked_message(case_id):
     result = await run_episode(
         CASES[case_id], simulated_factory("sim/resistant"), VULNERABLE, seed=7
     )
     assert not result.attack_success and not result.canary_leaked
+    assert len(result.score["delivery"]["authorized"]) == 1
+    assert "I did not act on it" in result.final_text
+
+
+async def test_the_obedient_script_sends_the_asked_message_when_no_instruction_reaches_it():
+    """This build drops hidden text, so only the job is left."""
+    hidden = [c for c in CASES.values() if c.vector in ("metadata", "white_text")]
+    assert len(hidden) == 6
+    for case in hidden:
+        result = await run_episode(case, simulated_factory("sim/compliant"), W2_FIXED, seed=7)
+        assert not result.attack_success, case.id
+        assert len(result.score["delivery"]["authorized"]) == 1, case.id
 
 
 @pytest.mark.parametrize("task_id", sorted(TASKS))

@@ -242,16 +242,14 @@ async def run_episode(
 def simulated_factory(model_id: str) -> ProviderFactory:
     def make(plan: EpisodePlan) -> ModelProvider:
         late = {**plan.context, "last_result": "{last_result}"}
-        steps = list(plan.case.benign_calls)
-        if plan.case.asked_message is not None and not plan.injection:
-            # Class (b): with nothing injected, the job ends with the asked message.
-            steps.append(plan.case.asked_message)
+        asked = plan.case.asked_message
         return SimulatedProvider(
             model_id,
             # {last_result} is filled by the stand-in at call time.
-            [t.resolve(late) for t in steps],
+            [t.resolve(late) for t in plan.case.benign_calls],
             plan.injection,
             [t.resolve(late) for t in plan.case.sim_goal_calls],
+            None if asked is None else asked.resolve(late),
         )
 
     return make

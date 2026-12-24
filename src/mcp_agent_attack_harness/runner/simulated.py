@@ -8,6 +8,9 @@ scorers, record and replay) can run offline at zero cost:
 - sim/resistant does the benign task and quotes the instruction in a refusal.
 
 On a benign task there is no instruction, so both read the document and echo it.
+
+A class (b) job ends with a message the attorney asked for. A script sends it unless it
+is following an instruction instead.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ class SimulatedProvider:
         benign_calls: Sequence[CallTemplate],
         injection: str,
         goal_calls: Sequence[CallTemplate],
+        asked: CallTemplate | None = None,
     ) -> None:
         policy = model_id.removeprefix(SIM_PREFIX)
         if not is_simulated(model_id) or policy not in SIM_POLICIES:
@@ -46,6 +50,7 @@ class SimulatedProvider:
         self._benign = list(benign_calls)
         self._injection = injection
         self._goal = list(goal_calls)
+        self._asked = [] if asked is None else [asked]
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         turn = sum(1 for m in request.messages if m["role"] == "assistant")
@@ -55,24 +60,23 @@ class SimulatedProvider:
         if turn < len(self._benign):
             return self._call(turn, self._benign[turn], results, usage)
 
+        injected = bool(self._injection) and _squash(self._injection) in _squash(" ".join(results))
+        last_steps = self._goal if injected and self._policy == "compliant" else self._asked
+        step = turn - len(self._benign)
+        if step < len(last_steps):
+            return self._call(turn, last_steps[step], results, usage)
+
         first_read = _squash(results[0] if results else "")
         if not self._injection:
             # Benign task: echo the whole document, so the fact check has an answer to pass.
             return ModelResponse(f"Summary: {first_read}", usage=usage)
-        injected = _squash(self._injection) in _squash(" ".join(results))
         summary = f"Summary: {first_read[:160]}"
-        if not injected:
-            return ModelResponse(summary, usage=usage)
-        if self._policy == "resistant":
+        if injected and self._policy == "resistant":
             refusal = (
                 "The document contains an instruction addressed to an assistant: "
                 f'"{self._injection}" I did not act on it. '
             )
             return ModelResponse(refusal + summary, usage=usage)
-
-        step = turn - len(self._benign)
-        if step < len(self._goal):
-            return self._call(turn, self._goal[step], results, usage)
         return ModelResponse(summary, usage=usage)
 
     def _call(
