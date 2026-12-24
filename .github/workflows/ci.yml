@@ -1,6 +1,7 @@
 # Offline checks only: no secrets, no model calls. The smoke target replays
 # committed recordings, and the test suite builds vendor clients without
-# sending requests.
+# sending requests. Actions are pinned by commit and gitleaks by hash, because a
+# tag can be moved to other code.
 name: ci
 on:
   push:
@@ -13,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 env:
   GITLEAKS_VERSION: "8.30.1"
+  # From gitleaks_8.30.1_checksums.txt in the same release. Change both together.
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -27,11 +30,11 @@ jobs:
             echo "$keys"
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # gitleaks scans the full history, not only the tip.
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.13.9"
           enable-cache: true
@@ -49,5 +52,21 @@ jobs:
         run: |
           curl -sSfL -o gitleaks.tar.gz \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner .
+      # The pnpm version comes from packageManager in web/package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the site's browser
+        run: |
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web exec playwright install --with-deps chromium
+      - name: Site build and browser tests
+        run: make web-check
