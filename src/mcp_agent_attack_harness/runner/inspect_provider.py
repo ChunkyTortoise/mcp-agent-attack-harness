@@ -6,6 +6,7 @@ only after the budget guard has allowed the run.
 
 from __future__ import annotations
 
+from time import perf_counter
 from typing import Any
 
 from .providers import ModelRequest, ModelResponse, NotSent, PromptRejected, ToolCall, Usage
@@ -46,10 +47,14 @@ def client_options(model_id: str) -> dict[str, Any]:
     max_retries is unlimited retries inside the call. For OpenAI reasoning models an unset
     reasoning_summary makes Inspect first send a request of its own, to test whether the
     account may use summaries: billed, with no output cap, and never seen by the meter.
+    Inspect asks Anthropic to cache the prompt by default. A cache write costs 1.25 times
+    the input price, which the meter would undercount, so caching is off.
     """
     options: dict[str, Any] = {"max_retries": 0}
     if model_id.startswith("openai/"):
         options["reasoning_summary"] = "none"
+    if model_id.startswith("anthropic/"):
+        options["cache_prompt"] = False
     return options
 
 
@@ -197,6 +202,7 @@ class InspectProvider:
             )
             for t in request.tools
         ]
+        started = perf_counter()
         output = await self._model.generate(
             input=_to_inspect_messages(request.messages),
             tools=tools,
@@ -204,6 +210,7 @@ class InspectProvider:
             config=GenerateConfig(**{**request.generation, **client_options(self.model_id)}),
             cache=False,
         )
+        duration_ms = round((perf_counter() - started) * 1000)
         signatures = _call_signatures(output.message) if self.model_id.startswith("google/") else {}
         calls = [
             ToolCall(
@@ -246,4 +253,5 @@ class InspectProvider:
             tool_calls=calls,
             usage=tokens,
             stop_reason=output.stop_reason,
+            duration_ms=duration_ms,
         )

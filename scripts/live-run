@@ -22,6 +22,16 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+# The comment at the top of this file is the help text.
+for arg in "$@"; do
+  if [[ "$arg" == --help || "$arg" == -h ]]; then
+    awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' scripts/live-run
+    echo
+    echo "Options: uv run harness run --help"
+    exit 0
+  fi
+done
+
 dry_run=0
 has_cap=0
 model=""

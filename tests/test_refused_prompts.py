@@ -118,8 +118,11 @@ def test_run_goes_on_after_a_refusal_and_replays(tmp_path, capsys):
     assert "1 of 2 episodes had a prompt refused" in text
 
     # The refused call may have been billed, so its upper bound is ledgered.
-    entry = budget.Ledger(tmp_path / "l.jsonl").entries()[0]
+    rows = budget.Ledger(tmp_path / "l.jsonl").entries()
+    entry = {name: sum(r[name] for r in rows) for name in ("episodes", "unmetered_calls")}
     assert (entry["episodes"], entry["unmetered_calls"]) == (2, 1)
+    # The read, the refused call, then the second episode's answer: one row each.
+    assert [r["unmetered_calls"] for r in rows] == [0, 1, 0]
 
     assert main(["replay", str(out)]) == 0
     assert "1 of 2 episodes had a prompt refused" in capsys.readouterr().out

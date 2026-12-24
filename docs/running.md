@@ -42,7 +42,8 @@ refuses). They test the pipeline. They say nothing about any model.
 `make checks` replays 144 more scripted recordings of class (b): 12 attacks and
 12 honest tasks, on six setups. It prints counts and says which predictions held.
 To record them again, run each setup with `--class b --model sim/compliant --repeats 1`,
-once with `--benign` and once without:
+once with `--benign` and once without. `harness run` refuses to replace a transcript, so
+give each one a new folder with `--out`:
 
 | `--build` | `--approver` |
 |---|---|
@@ -78,8 +79,8 @@ Then run:
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
 
-If an episode stops after the model has replied at least once (a vendor error, the
-budget stop, Ctrl-C), what it did is saved beside the transcripts as
+Each call's cost goes into `runs/ledger.jsonl` as soon as the call returns. If an episode
+stops after the model has replied at least once (a vendor error, the budget stop, Ctrl-C), what it did is saved beside the transcripts as
 `<case>__r<repeat>.<run id>.failed.json`: the model calls, the tool calls and the
 server's log. The file is marked `unscored`, holds no score, and is never replayed
 or counted. For the error it keeps only the class and HTTP status, because a

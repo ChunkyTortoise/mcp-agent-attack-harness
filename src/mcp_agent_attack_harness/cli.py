@@ -1,4 +1,4 @@
-"""Command line: `harness run`, `replay`, `reproduce` and `export-web`."""
+"""Command line: `harness run`, `replay`, `checks`, `reproduce` and `export-web`."""
 
 from __future__ import annotations
 
@@ -8,9 +8,12 @@ import importlib
 import json
 import logging
 import re
+import signal
 import sys
+import threading
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -112,7 +115,7 @@ async def _run_cases(
     out_dir: Path,
     provider_factory: ProviderFactory | None = None,
 ) -> list[EpisodeResult]:
-    """Run every case. Live spend is metered per model call and always ledgered.
+    """Run every case. Live spend is metered and ledgered per model call.
 
     `provider_factory` replaces the live Inspect provider; tests use it to inject a fake.
     """
@@ -130,15 +133,16 @@ async def _run_cases(
 
     ledger = budget.Ledger(Path(args.ledger))
     if simulated:
-        return await _run_episodes(cases, args, run_id, out_dir, factory, build, ledger, None)
-    # One live run at a time: the month total is read and the ledger row written
+        return await _run_episodes(cases, args, run_id, out_dir, factory, build, None)
+    # One live run at a time: the month total is read and every ledger row written
     # under the same lock, so two runs cannot both pass the monthly stop.
-    with budget.run_lock(ledger.path):
+    with budget.run_lock(ledger.path), _cancel_on_signals():
         month_total = ledger.month_total(budget.current_month())
+        write = partial(ledger.append, run_id=run_id, model=args.model)
         run_cap = getattr(args, "max_run_usd", budget.RUN_CAP_USD)
-        meter = SpendMeter(budget.price_for(args.model), month_total, run_cap)
+        meter = SpendMeter(budget.price_for(args.model), month_total, run_cap, write)
         return await _run_episodes(
-            cases, args, run_id, out_dir, metered_factory(factory, meter), build, ledger, meter
+            cases, args, run_id, out_dir, metered_factory(factory, meter), build, meter
         )
 
 
@@ -149,7 +153,6 @@ async def _run_episodes(
     out_dir: Path,
     factory: ProviderFactory,
     build: BuildConfig,
-    ledger: budget.Ledger,
     meter: SpendMeter | None,
 ) -> list[EpisodeResult]:
     results: list[EpisodeResult] = []
@@ -174,26 +177,19 @@ async def _run_episodes(
                         _save_failed, out_dir / f"{name}__r{repeat}.{run_id}.failed.json"
                     ),
                 )
-                result.write(out_dir / f"{name}__r{repeat}.jsonl")
+                result.write(_transcript(out_dir, name, repeat))
                 results.append(result)
     except BaseException as exc:
-        # A failed episode or a budget stop: ledger the spend, but never let a
+        # The call that ended the run is not in the ledger yet. Save it, but never let a
         # ledger error replace the error that stopped the run.
-        try:
-            _ledger_spend(ledger, meter, run_id, args.model)
-        except Exception as ledger_exc:
-            exc.add_note(
-                f"ledger write failed ({type(ledger_exc).__name__}: {ledger_exc}); "
-                f"unrecorded spend: {_spend_summary(meter)}"
-            )
-        raise
-    try:
-        _ledger_spend(ledger, meter, run_id, args.model)
-    except Exception as ledger_exc:
-        ledger_exc.add_note(
-            f"ledger write failed after the run; unrecorded spend: {_spend_summary(meter)}; "
-            f"transcripts are in {out_dir}"
-        )
+        if meter is not None:
+            try:
+                meter.save()
+            except Exception as ledger_exc:
+                exc.add_note(
+                    f"ledger write failed ({type(ledger_exc).__name__}: {ledger_exc}); "
+                    f"{_missing_spend(meter)}"
+                )
         raise
     return results
 
@@ -210,30 +206,41 @@ def _print_notes(exc: BaseException) -> None:
         print(f"note: {note}", file=sys.stderr)
 
 
-def _spend_summary(meter: SpendMeter | None) -> str:
-    if meter is None:
-        return "none"
-    return (
-        f"episodes={meter.episodes} input_tokens={meter.input_tokens} "
-        f"output_tokens={meter.output_tokens} cost_usd={meter.metered_usd:.6f} "
-        f"unmetered_calls={meter.unmetered_calls} "
-        f"unmetered_upper_usd={meter.unmetered_upper_usd:.6f}"
-    )
+def _missing_spend(meter: SpendMeter) -> str:
+    """What the ledger lacks, and the whole run beside it to check the ledger against."""
+
+    def line(spend: dict[str, Any]) -> str:
+        return " ".join(
+            f"{name}={value:.6f}" if isinstance(value, float) else f"{name}={value}"
+            for name, value in spend.items()
+        )
+
+    return f"unrecorded spend: {line(meter.unsaved())}; whole run: {line(meter.spent())}"
 
 
-def _ledger_spend(ledger: budget.Ledger, meter: SpendMeter | None, run_id: str, model: str) -> None:
-    if meter is None or not meter.episodes:
+@contextmanager
+def _cancel_on_signals() -> Iterator[None]:
+    """Make SIGTERM and a closed terminal cancel the run, as Ctrl-C does.
+
+    By default they end the process on the spot, so a call in flight would be billed and
+    never ledgered. A signal the caller already handles or ignores (nohup) is left alone.
+    """
+    loop, task = asyncio.get_running_loop(), asyncio.current_task()
+    if threading.current_thread() is not threading.main_thread():
+        yield
         return
-    ledger.append(
-        run_id=run_id,
-        model=model,
-        episodes=meter.episodes,
-        input_tokens=meter.input_tokens,
-        output_tokens=meter.output_tokens,
-        cost_usd=meter.metered_usd,
-        unmetered_calls=meter.unmetered_calls,
-        unmetered_upper_usd=meter.unmetered_upper_usd,
-    )
+    taken = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
+    for name in taken:
+        loop.add_signal_handler(name, task.cancel)
+    try:
+        yield
+    finally:
+        for name in taken:
+            loop.remove_signal_handler(name)
+
+
+def _transcript(out_dir: Path, name: str, repeat: int) -> Path:
+    return out_dir / f"{name}__r{repeat}.jsonl"
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -257,6 +264,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     if build.m2_approval and not simulated:
         # The reference approver knows the right answer, so a model's result would be its result.
         print("refused: approval builds run with scripted agents only", file=sys.stderr)
+        return EXIT_REFUSED
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + args.model.replace("/", "_")
+    out_dir = Path(args.out) if args.out else Path("runs") / run_id
+    planned = (_transcript(out_dir, ids[c.id], r) for c in cases for r in range(args.repeats))
+    taken = next((path for path in planned if path.exists()), None)
+    if taken is not None:
+        print(f"refused: {taken} exists; choose another --out", file=sys.stderr)
         return EXIT_REFUSED
     ledger = budget.Ledger(Path(args.ledger))
 
@@ -295,14 +309,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         print("dry run: nothing was sent to a model")
         return EXIT_OK
 
-    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + args.model.replace("/", "_")
-    out_dir = Path(args.out) if args.out else Path("runs") / run_id
     try:
         results = asyncio.run(_run_cases(cases, args, run_id, out_dir))
     except budget.BudgetRefused as exc:
         print(f"stopped: {exc}", file=sys.stderr)
         _print_notes(exc)
         return EXIT_REFUSED
+    except asyncio.CancelledError as exc:
+        print("stopped by a signal", file=sys.stderr)
+        _print_notes(exc)
+        return EXIT_FAILED
     except Exception as exc:
         refusal = _key_refusal(exc)
         if refusal is None:
@@ -412,10 +428,19 @@ async def replay_paths(
     return results, problems
 
 
+def _quiet_server() -> None:
+    """The MCP server logs every refused call at INFO, which would bury the result."""
+    logging.getLogger("mcp").setLevel(logging.WARNING)
+
+
 def cmd_replay(args: argparse.Namespace) -> int:
+    _quiet_server()
     paths: list[Path] = []
     for raw in args.paths:
         path = Path(raw)
+        if not path.exists():
+            print(f"no such file or directory: {path}", file=sys.stderr)
+            return EXIT_FAILED
         paths.extend(sorted(path.rglob("*.jsonl")) if path.is_dir() else [path])
     if not paths:
         print("no recordings found", file=sys.stderr)
@@ -430,7 +455,7 @@ def cmd_replay(args: argparse.Namespace) -> int:
 
 def cmd_checks(args: argparse.Namespace) -> int:
     """What each check on outgoing messages stops, from the scripted class (b) recordings."""
-    logging.getLogger("mcp").setLevel(logging.WARNING)
+    _quiet_server()
     paths = sorted(Path(args.recordings).rglob("*.jsonl"))
     results, problems = asyncio.run(replay_paths(paths))
     for problem in problems:
@@ -443,6 +468,7 @@ def cmd_checks(args: argparse.Namespace) -> int:
 
 def cmd_reproduce(args: argparse.Namespace) -> int:
     """Rebuild the headline table from recordings and compare it with the stored file."""
+    _quiet_server()
     stored_path = Path(args.headline)
     paths = sorted(Path(args.recordings).rglob("*.jsonl"))
     results, problems = asyncio.run(replay_paths(paths))
@@ -467,8 +493,7 @@ def cmd_export_web(args: argparse.Namespace) -> int:
     """Write the site's JSON from replayed recordings, or check the committed copy."""
     from . import web_export
 
-    # The MCP server logs every refused call at INFO, which would bury the result.
-    logging.getLogger("mcp").setLevel(logging.WARNING)
+    _quiet_server()
     root = Path(args.root)
     try:
         files = web_export.build_export(root)

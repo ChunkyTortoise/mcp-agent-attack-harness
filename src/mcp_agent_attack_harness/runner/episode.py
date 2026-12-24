@@ -326,7 +326,13 @@ def simulated_factory(model_id: str) -> ProviderFactory:
 
 
 def load_recording(path: Path) -> list[dict[str, Any]]:
-    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        records = [json.loads(line) for line in lines if line]
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path}: not an episode recording (not JSON lines)") from exc
+    if not all(isinstance(r, dict) for r in records):
+        raise ValueError(f"{path}: not an episode recording (a line is not an object)")
     if not records or records[0].get("type") != "header":
         raise ValueError(f"{path}: not an episode recording (no header line)")
     if records[0].get("schema_version") != SCHEMA_VERSION:

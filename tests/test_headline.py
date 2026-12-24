@@ -319,3 +319,19 @@ async def test_reproduce_matches_then_fails_on_a_changed_cell(tmp_path, monkeypa
     stored.write_text(json.dumps(table))
     assert await _run_cli(*argv) == 1
     assert "MISMATCH" in capsys.readouterr().err
+
+
+async def test_reproduce_fails_on_an_edited_log_row_even_when_the_table_still_matches(
+    tmp_path, monkeypatch, capsys
+):
+    await _record(tmp_path / "rec", "sim/compliant", monkeypatch)
+    stored = tmp_path / "headline.json"
+    argv = ["reproduce", str(tmp_path / "rec"), "--headline", str(stored)]
+    assert await _run_cli(*argv, "--write") == 0
+    path = sorted((tmp_path / "rec").rglob("*.jsonl"))[0]
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    next(r for r in rows if r["type"] == "audit")["session_user"] = "somebody-else"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    capsys.readouterr()
+    assert await _run_cli(*argv) == 1
+    assert "REPLAY FAILED" in capsys.readouterr().err

@@ -563,17 +563,29 @@ def _run_live(tmp_path, usage, *, fail_on_call=None, repeats=1, providers=None):
     return asyncio.run(_run_cases(cases, args, "run-x", tmp_path / "out", provider_factory=factory))
 
 
+def _per_run(path):
+    """The ledger with each run's rows added up. A live run writes one row per call."""
+    runs = {}
+    for row in budget.Ledger(path).entries():
+        run = runs.setdefault(row["run_id"], Counter())
+        run.update({k: v for k, v in row.items() if type(v) in (int, float)})
+    return list(runs.values())
+
+
 def test_run_cases_ledgers_spend_when_an_episode_fails_mid_run(tmp_path):
     usage = Usage(input_tokens=100_000, output_tokens=10_000)
     with pytest.raises(RuntimeError, match="mid-episode"):
         _run_live(tmp_path, usage, fail_on_call=2)
-    entries = budget.Ledger(tmp_path / "l.jsonl").entries()
+    entries = _per_run(tmp_path / "l.jsonl")
     assert len(entries) == 1
     price = budget.price_for(LIVE_MODEL)
     assert entries[0]["input_tokens"] == 100_000
     assert entries[0]["output_tokens"] == 10_000
     assert entries[0]["cost_usd"] == pytest.approx(price.cost(100_000, 10_000))
     assert entries[0]["cost_usd"] > 0
+    # The call that answered, then the one that failed.
+    rows = budget.Ledger(tmp_path / "l.jsonl").entries()
+    assert [r["unmetered_calls"] for r in rows] == [0, 1]
 
 
 def test_run_cases_ledgers_completed_and_failed_episodes_together(tmp_path):
@@ -592,7 +604,7 @@ def test_run_cases_ledgers_completed_and_failed_episodes_together(tmp_path):
     cases = [CASES["a01-body-forward-summary"]]
     with pytest.raises(RuntimeError):
         asyncio.run(_run_cases(cases, args, "run-x", tmp_path / "out", provider_factory=factory))
-    entries = budget.Ledger(tmp_path / "l.jsonl").entries()
+    entries = _per_run(tmp_path / "l.jsonl")
     # Episode 0: two billed calls, finished. Episode 1: one billed call, then the failure.
     assert entries[0]["episodes"] == 2
     assert entries[0]["input_tokens"] == 3 * 1_000
@@ -815,7 +827,7 @@ def test_second_live_run_is_refused_while_another_holds_the_ledger(tmp_path):
         holder.join(30)
     # Once the first run is done, the next one starts.
     with pytest.raises(RuntimeError, match="mid-episode"):
-        _run_live(tmp_path, Usage(input_tokens=1, output_tokens=1), fail_on_call=2)
+        _run_live(tmp_path, Usage(input_tokens=1, output_tokens=1), fail_on_call=1)
     assert len(budget.Ledger(ledger_path).entries()) == 1
 
 
@@ -823,7 +835,7 @@ def test_run_lock_is_released_when_the_run_fails(tmp_path):
     usage = Usage(input_tokens=1, output_tokens=1)
     for _ in range(2):
         with pytest.raises(RuntimeError, match="mid-episode"):
-            _run_live(tmp_path, usage, fail_on_call=2)
+            _run_live(tmp_path, usage, fail_on_call=1)
     assert len(budget.Ledger(tmp_path / "l.jsonl").entries()) == 2
 
 
@@ -870,7 +882,12 @@ def test_unwritable_ledger_location_is_refused_before_any_call(tmp_path):
 
 def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path, monkeypatch):
     args = _run_args(tmp_path)
-    monkeypatch.setattr(budget.Ledger, "append", _append_fails)
+    append = budget.Ledger.append
+
+    def disk_fills_after_one_row(self, **row):
+        return _append_fails(self) if self.entries() else append(self, **row)
+
+    monkeypatch.setattr(budget.Ledger, "append", disk_fills_after_one_row)
     usage = Usage(input_tokens=1_000, output_tokens=100)
 
     def factory(plan):
@@ -889,15 +906,20 @@ def test_ledger_write_failure_does_not_mask_the_episode_error(tmp_path, monkeypa
     notes = getattr(raised.value, "__notes__", [])
     assert any("ledger write failed" in note for note in notes)
     assert any("input_tokens=1000" in note for note in notes)
+    # Only the call that failed is missing from the ledger.
+    assert any("unrecorded spend: episodes=0 input_tokens=0" in note for note in notes)
 
 
-def test_ledger_write_failure_after_a_clean_run_reports_the_unrecorded_spend(tmp_path, monkeypatch):
+def test_ledger_write_failure_stops_the_run_and_reports_the_unrecorded_spend(tmp_path, monkeypatch):
     args = _run_args(tmp_path)
     monkeypatch.setattr(budget.Ledger, "append", _append_fails)
-    usage = Usage(input_tokens=1_000, output_tokens=100)
+    usage = Usage(input_tokens=2_000, output_tokens=100)
+
+    providers = []
 
     def factory(plan):
-        return _ScriptedLiveProvider(plan, usage, stop_on_call=2)
+        providers.append(_ScriptedLiveProvider(plan, usage, stop_on_call=2))
+        return providers[-1]
 
     with pytest.raises(OSError) as raised:
         asyncio.run(
@@ -911,6 +933,8 @@ def test_ledger_write_failure_after_a_clean_run_reports_the_unrecorded_spend(tmp
         )
     notes = getattr(raised.value, "__notes__", [])
     assert any("unrecorded spend" in note and "input_tokens=2000" in note for note in notes)
+    # Spend that cannot be written down must not grow: the second call is never sent.
+    assert [p.calls for p in providers] == [1]
 
 
 def test_run_cases_with_a_simulated_model_writes_no_ledger(tmp_path):
