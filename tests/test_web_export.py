@@ -12,7 +12,16 @@ from mcp_agent_attack_harness.cli import main
 from mcp_agent_attack_harness.runner.simulated import is_simulated
 
 ROOT = Path(__file__).resolve().parents[1]
-COPIED = ("recordings", "docs", "src", ".github", "README.md", "pyproject.toml", "web/sources.toml")
+COPIED = (
+    "recordings",
+    "recordings-unscored",
+    "docs",
+    "src",
+    ".github",
+    "README.md",
+    "pyproject.toml",
+    "web/sources.toml",
+)
 COPIED += ("web/prose-numbers.toml",)
 
 

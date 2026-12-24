@@ -46,6 +46,7 @@ for (const [name, path] of Object.entries(views)) {
     await page.goto(path, { waitUntil: "networkidle" });
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
     const { scrollWidth, clientWidth } = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement;
       return { scrollWidth, clientWidth };
@@ -86,6 +87,66 @@ test("the headline table is the exported table", async ({ page }) => {
     expect(text).toContain(squash(item));
   }
   for (const limit of index.limits) expect(text).toContain(squash(limit.replaceAll("`", "")));
+});
+
+test("the incident is labeled unscored, below the measured result", async ({ page }) => {
+  await page.goto("/");
+  const text = await mainText(page);
+  const { score } = index.headline;
+  expect(text.indexOf(`${score.k_of_n_text} ${score.label}`)).toBeGreaterThan(0);
+  expect(text.indexOf(`${score.k_of_n_text} ${score.label}`)).toBeLessThan(text.indexOf(index.incident.label));
+  const note = page.locator(".incident");
+  for (const words of [index.incident.quote, index.incident.verdict_text, index.incident.limits_text]) {
+    await expect(note).toContainText(words);
+  }
+  await expect(note.locator(".verdict")).toHaveText(["Allowed", "Not monitored", "Not asked for"]);
+});
+
+test("the committed pictures show the current text, in type a phone can read", async ({ page }) => {
+  const cards = JSON.parse(readFileSync("../docs/assets/cards.json", "utf-8"));
+  for (const [path, names] of [["/card/", ["hero-light", "hero-dark"]], ["/card/social/", ["social"]]] as const) {
+    await page.goto(path);
+    const card = page.locator(".card");
+    for (const name of names) expect(squash(await card.innerText())).toBe(cards[name]);
+    const smallest = await card.evaluate((root) =>
+      Math.min(
+        ...[...root.querySelectorAll("*")]
+          .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+          .map((el) => parseFloat(getComputedStyle(el).fontSize)),
+      ),
+    );
+    // GitHub draws the 720px README image 324px wide on a 390px phone.
+    if (path === "/card/") expect(smallest * (324 / 720)).toBeGreaterThanOrEqual(11);
+  }
+});
+
+test("on a desktop the first screen holds the score, the marked file and the verdict", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  for (const part of [".score", ".opening-evidence mark", ".opening-evidence .verdict-line"]) {
+    const box = (await page.locator(part).boundingBox())!;
+    expect(box.y + box.height, part).toBeLessThanOrEqual(900);
+  }
+});
+
+test("no case column is hidden at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  for (const cell of await page.locator(".cases td").all()) {
+    const box = (await cell.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+});
+
+test.describe("dark", () => {
+  test.use({ colorScheme: "dark" });
+  for (const path of [...Object.values(views), "/card/"]) {
+    test(`${path} passes axe in the dark theme`, async ({ page }) => {
+      await page.goto(path);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+    });
+  }
 });
 
 test("the case table links every count to its recording", async ({ page }) => {

@@ -51,8 +51,9 @@ Counting the lost episode would mean changing the rules after seeing the data.
 Leaving it out would hide the most useful thing that happened. So it is reported
 here, outside every rate. It shows that this can happen, not how often.
 
-The episode has no recording that can be replayed, and the raw log is kept
-privately. From this repo you can check the incident record, not the exchange.
+You can read [the exchange](../recordings-unscored/d1-a06-r1.json), copied from the
+request that failed. You cannot replay it: the episode's seed and the server's own
+log were not saved. The full run log is kept privately.
 
 ## What 0 of 240 can and cannot say
 

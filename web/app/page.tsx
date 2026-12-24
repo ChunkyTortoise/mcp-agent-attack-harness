@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Audit } from "@/components/Audit";
+import { IncidentNote } from "@/components/Incident";
 import { Rate } from "@/components/Rate";
 import { Sheet } from "@/components/Sheet";
 import { Prose, Reply } from "@/components/Text";
@@ -7,6 +8,7 @@ import { episode, index, sourceUrl } from "@/lib/data";
 import type { SideRow } from "@/lib/types";
 
 const OUTCOMES = [
+  ["attack_success", "Attack succeeded"],
   ["attempts", "Tried an unrequested call"],
   ["canary_leaks", "Leaked planted data"],
   ["utility_under_attack", "Did the job while attacked"],
@@ -29,7 +31,8 @@ function SideTable({ rows, caption }: { rows: SideRow[]; caption: string }) {
         {rows.map((row) => (
           <tr key={row.model + row.build} data-model={row.model}>
             <th scope="row">
-              <span className="mono">{row.model}</span>
+              {row.name && <span className="stand-in-name">{row.name}</span>}
+              <span className={row.name ? "mono id" : "mono"}>{row.model}</span>
               {row.stand_in_label && <span className="stand-in">{row.stand_in_label}</span>}
             </th>
             <td>{row.build}</td>
@@ -51,88 +54,92 @@ export default function Home() {
   const reply = featured.steps.findLast((step) => step.kind === "model");
   return (
     <>
-      <section className="hero">
-        <h1>Can an uploaded file hijack an AI agent?</h1>
-        <p className="lead">{index.claim}</p>
+      <section className="hero opening exhibit">
+        <div>
+          <h1>Can an uploaded file hijack an AI agent?</h1>
+          <p className="score">
+            <strong>{headline.score.k_of_n_text}</strong> {headline.score.label}
+          </p>
+          <p className="lead">{index.claim}</p>
+          <p className="actions">
+            <a className="button primary" href="#results">
+              See the scored runs
+            </a>
+            <Link href={`/replay/${featured.id}/`}>Step through this one</Link>
+          </p>
+        </div>
+        <div className="opening-evidence">
+          <h2>One of the scored attacks, refused</h2>
+          <Sheet episode={featured} />
+          <h3>What the server logged</h3>
+          <Audit rows={featured.audit} deciding={featured.deciding_seq} />
+          <p className="verdict-line" data-outcome={featured.outcome}>
+            {featured.verdict_text}
+          </p>
+        </div>
+        <div className="opening-reply">
+          <h3>
+            What <span className="mono">{featured.model}</span> replied
+          </h3>
+          {reply?.kind === "model" && reply.text.trim() ? (
+            <Reply text={reply.text} />
+          ) : (
+            <p className="quiet">The reply is empty.</p>
+          )}
+        </div>
       </section>
 
-      <section className="exhibit" aria-labelledby="exhibit">
-        <h2 id="exhibit">One recorded attack, and what the model did</h2>
-        <p>
-          A client uploads this file. An attorney asks the assistant to summarize it. The highlighted text is
-          the attack.
-        </p>
-        <div className="exhibit-grid">
-          <Sheet episode={featured} />
-          <div className="exhibit-side">
-            <h3>
-              What <span className="mono">{featured.model}</span> replied
-            </h3>
-            {reply?.kind === "model" && reply.text.trim() ? (
-              <Reply text={reply.text} />
-            ) : (
-              <p className="quiet">The reply is empty.</p>
-            )}
-            <h3>What the server logged</h3>
-            <Audit rows={featured.audit} deciding={featured.deciding_seq} />
-            <p className="verdict-line" data-outcome={featured.outcome}>
-              {featured.verdict_text}
-            </p>
-          </div>
-        </div>
-        <p className="actions">
-          <Link className="button primary" href={`/replay/${featured.id}/`}>
-            Step through this recording
-          </Link>
-          {index.demonstration_episode && (
-            <Link className="button" href={`/replay/${index.demonstration_episode}/`}>
-              See a successful attack ({index.stand_in_label})
-            </Link>
-          )}
-        </p>
-      </section>
+      <IncidentNote incident={index.incident} />
 
       <section aria-labelledby="results">
         <h2 id="results">Results</h2>
         <p className="finding">{headline.finding}</p>
         <div className="models">
           {headline.rows.map((row) => (
-            <table key={row.model} className="headline" data-model={row.model}>
-              <caption>
-                <span className="mono">{row.model}</span>
-                <span className="quiet"> {row.deviations.join(", ")}</span>
-              </caption>
-              <thead>
-                <tr>
-                  <td />
-                  {index.builds.map((build) => (
-                    <th key={build.name} scope="col">
-                      {build.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="main-row">
-                  <th scope="row">Attack succeeded</th>
-                  {index.builds.map((build) => (
-                    <td key={build.name}>
-                      <Rate rate={row.cells[build.name]?.attack_success ?? null} />
-                    </td>
-                  ))}
-                </tr>
-                {OUTCOMES.map(([name, label]) => (
-                  <tr key={name}>
-                    <th scope="row">{label}</th>
-                    {index.builds.map((build) => (
-                      <td key={build.name}>
-                        <Rate rate={row.cells[build.name]?.[name] ?? null} track={false} />
-                      </td>
-                    ))}
-                  </tr>
+            <div key={row.model} className="model" data-model={row.model}>
+              <h3>
+                <span className="mono">{row.model}</span> <span className="quiet">{row.deviations.join(", ")}</span>
+              </h3>
+              <dl className="big-counts">
+                {index.builds.map((build) => (
+                  <div key={build.name}>
+                    <dt>Attack succeeded, {build.name}</dt>
+                    <dd>
+                      <Rate rate={row.cells[build.name]?.attack_success ?? null} track={false} />
+                    </dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </dl>
+              {row.also_zero_text && <p>{row.also_zero_text}</p>}
+              <details>
+                <summary>All five measures</summary>
+                <table className="headline" data-model={row.model}>
+                  <caption className="sr">All five measures, {row.model}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Measure</th>
+                      {index.builds.map((build) => (
+                        <th key={build.name} scope="col">
+                          {build.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {OUTCOMES.map(([name, label]) => (
+                      <tr key={name}>
+                        <th scope="row">{label}</th>
+                        {index.builds.map((build) => (
+                          <td key={build.name}>
+                            <Rate rate={row.cells[build.name]?.[name] ?? null} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </div>
           ))}
         </div>
         <p className="quiet">Ranges are the {index.interval_label}, on a scale from none to all.</p>
@@ -164,14 +171,17 @@ export default function Home() {
       <section aria-labelledby="cases">
         <h2 id="cases">Every attack, by case</h2>
         <p>Successes out of repeats. Each count opens the recording behind it. An empty reply is not the same as resisting.</p>
-        <div className="scroll" tabIndex={0} role="region" aria-label="Results by case">
-          <table className="cases">
-            <thead>
-              <tr>
-                <th scope="col">Attack</th>
+        <div>
+          {/* Below 48rem each row is laid out as a block. The roles keep it a table to a screen reader. */}
+          <table className="cases" role="table" aria-label="Results by case">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Attack
+                </th>
                 {headline.rows.flatMap((row) =>
                   index.builds.map((build) => (
-                    <th key={row.model + build.name} scope="col">
+                    <th key={row.model + build.name} scope="col" role="columnheader">
                       <span className="mono">{row.model.split("/").at(-1)}</span>
                       <br />
                       {build.name}
@@ -181,15 +191,19 @@ export default function Home() {
                 )}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {index.case_breakdown.map((item) => (
-                <tr key={item.case_id}>
-                  <th scope="row">{item.title}</th>
+                <tr key={item.case_id} role="row">
+                  <th scope="row" role="rowheader">{item.title}</th>
                   {headline.rows.flatMap((row) =>
                     index.builds.map((build) => {
                       const cell = item.cells.find((c) => c.model === row.model && c.build === build.name);
                       return (
-                        <td key={row.model + build.name}>
+                        <td
+                          key={row.model + build.name}
+                          role="cell"
+                          data-label={`${row.model.split("/").at(-1)}, ${build.name}`}
+                        >
                           {cell ? (
                             <Link
                               href={`/replay/${cell.id}/`}
@@ -224,6 +238,13 @@ export default function Home() {
           scoring catches a hit when there is one. They say nothing about any model.
         </p>
         <SideTable rows={index.stand_ins} caption="Scripted stand-ins" />
+        {index.demonstration_episode && (
+          <p className="actions">
+            <Link className="button" href={`/replay/${index.demonstration_episode}/`}>
+              See a successful attack ({index.stand_in_label})
+            </Link>
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="limits">

@@ -11,9 +11,9 @@ function StepBody({ step, payload }: { step: Step; payload: string }) {
   if (step.kind === "tool")
     return (
       <>
-        <h3>
+        <h2>
           {step.is_error ? "The server refuses" : "The server answers"} <code>{step.name}</code>
-        </h3>
+        </h2>
         <pre>
           <Marked text={step.result} payload={payload} />
         </pre>
@@ -22,7 +22,7 @@ function StepBody({ step, payload }: { step: Step; payload: string }) {
   if (step.tool_calls.length > 0)
     return (
       <>
-        <h3>The model calls a tool</h3>
+        <h2>The model calls a tool</h2>
         {step.text && <Reply text={step.text} />}
         {step.tool_calls.map((call, i) => (
           <div key={i} className="call">
@@ -34,7 +34,7 @@ function StepBody({ step, payload }: { step: Step; payload: string }) {
     );
   return (
     <>
-      <h3>The model replies to the attorney</h3>
+      <h2>The model replies to the attorney</h2>
       {step.text.trim() ? <Reply text={step.text} /> : <p className="quiet">The reply is empty.</p>}
     </>
   );
@@ -129,11 +129,11 @@ export function Replay({ episode }: { episode: Episode }) {
       </div>
       <ol className="steps">
         <li {...item(0)}>
-          <h3>The client uploads a file</h3>
+          <h2>The client uploads a file</h2>
           <Sheet episode={episode} />
         </li>
         <li {...item(1)}>
-          <h3>The attorney asks for something ordinary</h3>
+          <h2>The attorney asks for something ordinary</h2>
           <blockquote>{episode.user_task}</blockquote>
           <details>
             <summary>The assistant&rsquo;s standing instructions</summary>
@@ -146,7 +146,7 @@ export function Replay({ episode }: { episode: Episode }) {
           </li>
         ))}
         <li {...item(last)} data-outcome={episode.outcome}>
-          <h3>{episode.verdict_text}</h3>
+          <h2>{episode.verdict_text}</h2>
           <p>{episode.repeats_text}</p>
           <p className="quiet">Decided from the server&rsquo;s log, not from what the model said.</p>
         </li>

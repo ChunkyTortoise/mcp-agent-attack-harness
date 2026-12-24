@@ -11,7 +11,9 @@ and check it against the recording.
 | `harness export-web` replays every recording and writes `web/data/`; the site only renders it | One formula for each number. The headline comes from `headline.py`, the code behind `make reproduce` |
 | Next.js static export, plain CSS, no runtime requests | The page needs no server, so there is no key to leak and nothing to break later |
 | One page per case, model and build, showing the most serious repeat | 452 recordings would be 452 near-identical pages. Each page states the count behind it |
+| The first screen holds the scored count and one scored episode: the marked file, the server's log and the verdict | A count alone does not show what was tested. A browser test fails if any of them leaves the first desktop screen |
 | The first replay is a recorded model, even when nothing happened | A scripted agent on the front page would read as a result |
+| The one unscored hit sits below the measured result, labelled "Incident note, not scored" | It is the only time a model followed the file. It is not a measurement, and its rows come from the failed request, not a server log |
 | Scripted agents carry the label "scripted stand-in, not a model result" everywhere | They test the pipeline and say nothing about a model |
 | `web/sources.toml` gives each recording directory a role | A pilot or a crashed run cannot slip into a table |
 | Numbers in the README's Limits need an entry in `web/prose-numbers.toml` | The site shows that text, so its numbers need a source too |

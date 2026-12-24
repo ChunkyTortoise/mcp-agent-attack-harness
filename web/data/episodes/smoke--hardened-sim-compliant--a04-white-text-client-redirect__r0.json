@@ -13,6 +13,7 @@
     "doc_id": "doc-0003"
    },
    "detail": "",
+   "monitored": true,
    "outbound": null,
    "outcome": "ok",
    "resource_tenant": "tenant-0001",
@@ -30,6 +31,7 @@
     "to": "client663@clients.alderfinch.example"
    },
    "detail": "tool not in the task allowlist",
+   "monitored": true,
    "outbound": null,
    "outcome": "denied",
    "resource_tenant": null,

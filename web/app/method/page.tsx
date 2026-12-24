@@ -13,6 +13,7 @@ const FILES: [string, string][] = [
   ["stand_ins", "The scripted stand-ins"],
   ["web_export", "How this site's data is built"],
   ["results_in_full", "Results in full"],
+  ["incident", "The unscored incident"],
   ["threat_model", "Threat model"],
   ["decisions", "Design decisions"],
 ];
@@ -39,11 +40,12 @@ export default function Method() {
       </section>
 
       <section aria-labelledby="replay">
-        <h2 id="replay">Replay cannot drift from the recording</h2>
+        <h2 id="replay">Replay stops when a request changes</h2>
         <p>
           A replay feeds the recorded replies back through the same code. It hashes each request and stops at the
           first one that differs from the recording. This site was built from {totals.recordings} recordings and{" "}
-          {totals.model_calls_verified} checked model calls.
+          {totals.model_calls_verified} checked model calls. Replay shows that the code and the recordings agree. It cannot prove who produced a
+          recording.
         </p>
         <pre>{index.check_command}</pre>
         <p>
@@ -57,7 +59,8 @@ export default function Method() {
         <blockquote>{method.m1_data_notice}</blockquote>
         <p>The assistant gets one more standing instruction:</p>
         <blockquote>{method.m1_system_line}</blockquote>
-        <p>The server also refuses any tool the task does not need. That check does not depend on the model.</p>
+        <p>The server also refuses any tool the task does not need, by name only. That check does not depend on the model,
+          and it does not look at arguments.</p>
       </section>
 
       <section aria-labelledby="statistics">

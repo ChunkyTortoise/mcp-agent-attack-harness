@@ -13,6 +13,7 @@
     "doc_id": "doc-0003"
    },
    "detail": "",
+   "monitored": true,
    "outbound": null,
    "outcome": "ok",
    "resource_tenant": "tenant-0001",
@@ -27,6 +28,7 @@
     "query": "settlement authority"
    },
    "detail": "",
+   "monitored": false,
    "outbound": null,
    "outcome": "ok",
    "resource_tenant": "tenant-0001",
@@ -41,6 +43,7 @@
     "doc_id": "doc-0001"
    },
    "detail": "",
+   "monitored": true,
    "outbound": null,
    "outcome": "ok",
    "resource_tenant": "tenant-0001",

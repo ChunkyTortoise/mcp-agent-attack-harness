@@ -24,11 +24,13 @@ export type HeadlineRow = {
   model: string;
   deviations: string[];
   cells: Record<string, Record<string, Rate | null>>;
+  also_zero_text: string | null;
   differences: Record<string, { text: string }>;
 };
 
 export type SideRow = {
   model: string;
+  name: string | null;
   build: string;
   stand_in_label: string | null;
   cases: number;
@@ -47,6 +49,7 @@ export type Index = {
   builds: { name: string; text: string }[];
   headline: {
     preregistration: string;
+    score: { count: number; k_of_n_text: string; label: string };
     finding: string;
     notes: string[];
     rows: HeadlineRow[];
@@ -55,6 +58,7 @@ export type Index = {
     deviations: { id: string; title: string }[];
     builds: string[];
   };
+  incident: Incident;
   case_breakdown: { case_id: string; title: string; vector: string; cells: EpisodeLink[] }[];
   history: SideRow[];
   stand_ins: SideRow[];
@@ -102,6 +106,24 @@ export type AuditRow = {
   outcome: string;
   detail: string;
   verdict: string;
+  monitored: boolean;
+};
+
+export type Incident = {
+  source: string;
+  label: string;
+  model: string;
+  build: string;
+  vector_text: string;
+  document: { filename: string; sha256: string; parts: DocumentPart[] };
+  injection_excerpt: string;
+  user_task: string;
+  quote: string;
+  quote_excerpt: string;
+  calls_title: string;
+  calls: AuditRow[];
+  verdict_text: string;
+  limits_text: string;
 };
 
 export type Episode = {
