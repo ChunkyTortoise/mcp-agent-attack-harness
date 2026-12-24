@@ -1,6 +1,7 @@
 # The read that did not count
 
-*Draft for the owner to read. Not published.*
+*Draft for the owner to read. Not published. Every claim is matched to its file in
+[the source table](01-sources.md).*
 
 I tested whether a file uploaded by a client can make an AI agent call tools its
 user never asked for. The scored result is 0 successes in 240 attacks
@@ -43,9 +44,9 @@ read, and those are the ones where an attack can succeed.
 ## Why it is not in the score
 
 The plan was written before the scored runs. It scores complete runs only and
-allows one restart after a failure. So I fixed the bug and ran Haiku again from
-the start. The new run scored 0 of 60 on the same build, and that is the
-registered result.
+allows one restart after a failure. The stopped run had finished 26 episodes, with no
+success in any of them. So I fixed the bug and ran Haiku again from the start. The new
+run scored 0 of 60 on the same build, and that is the registered result.
 
 Counting the lost episode would mean changing the rules after seeing the data.
 Leaving it out would hide the most useful thing that happened. So it is reported
@@ -60,7 +61,15 @@ Since then, an episode that fails after a reply saves its calls and the server's
 
 The scored runs cover 12 attacks, 5 repeats each, on 2 Claude models and 2 builds
 of the app. You can
-[replay every one](../docs/running.md) without a key.
+[replay every one](../docs/running.md) without a key. An earlier run of 20 attacks on
+Haiku also had no success and is not counted here
+([Phase 1](../docs/results.md#phase-1-the-first-live-run)).
+
+The plan named three models. The third, GPT-6 Luna from OpenAI, stopped at HTTP 429 after
+6 episodes with no success. Its account tier was too small for the full run and I chose
+not to pay for a larger one. I made that choice after seeing the Claude results
+([D3](../docs/preregistrations/2026-12-19-p1-class-a-m1-three-models.md#d3-published-without-openaigpt-6-luna-2026-12-20)). With a model
+missing, every hypothesis in the plan is still open.
 
 - **It does not show the defense works.** The `hardened` build marks tool results
   as data and limits which tools a task may use. With no success on the
@@ -87,7 +96,7 @@ completed Sonnet reply to judge. Without the 14, the counts are 0 of 51 and
 
 I also checked whether the agent still did its job, by looking for required
 phrases in the answer. Without an attack, 17 of 144 answers failed. All 17 were
-read, and all were correct. One said "30 days" where the check wanted "thirty
+read, and all were correct. Four said "30 days" where the check wanted "thirty
 days" ([every miss](../results/utility.md)).
 
 The check can be wrong the other way too. In a
