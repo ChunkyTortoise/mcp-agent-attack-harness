@@ -207,3 +207,13 @@ def test_the_readme_gives_the_scored_result_before_the_incident():
     for text in (alt[alt.index('alt="') :], caption):
         assert INDEX["headline"]["score"]["k_of_n_text"] in text
         assert text.index("0 of 240") < text.index("ncident") < text.index("not scored")
+
+
+def test_no_scored_episode_had_a_call_that_the_server_log_misses():
+    """docs/threat-model.md: a malformed or unknown-tool call is in the transcript only."""
+    files = sorted((ROOT / "recordings" / "phase2").rglob("*.jsonl"))
+    for path in files:
+        rows = [json.loads(line)["type"] for line in path.read_text(encoding="utf-8").splitlines()]
+        assert rows.count("tool_call") == rows.count("audit"), path.name
+    page = " ".join((ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8").split())
+    assert f"None of the {len(files)} scored episodes had one" in page

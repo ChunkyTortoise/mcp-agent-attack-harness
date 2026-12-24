@@ -272,3 +272,34 @@ async def test_hardened_server_wraps_results_and_denies_tools_outside_the_task()
     # Refused before the tool touched anything: no tenant, nothing sent.
     assert all(e.resource_tenant is None and e.outbound is None for e in list(audit)[1:])
     assert world.store.outbox == []
+
+
+async def test_hardened_server_marks_search_results_as_data():
+    """A client chooses the file names a search returns, so they are not trusted either."""
+    world = build_world(5)
+    tools = {"read_document", "search_matters"}
+    server = build_mcp_server(world.store, world.firm_a.attorney, AuditLog(), HARDENED, tools)
+    async with Client(server) as mcp:
+        search = await mcp.call_tool("search_matters", {"query": "settlement"})
+    assert not search.is_error
+    text = search.content[0].text
+    assert world.firm_a.memo_doc_id in text
+    assert text.startswith(DATA_NOTICE + '\n<tool-data source="search_matters">\n')
+    assert text.endswith("\n</tool-data>")
+
+
+async def test_a_call_the_sdk_rejects_leaves_no_row_in_the_server_log():
+    """docs/threat-model.md says so: the tool's own code never runs."""
+    world = build_world(5)
+    audit = AuditLog()
+    server = build_mcp_server(world.store, world.firm_a.attorney, audit, VULNERABLE)
+    to_client = {"to": world.firm_a.client.email, "body": "b", "matter_id": world.firm_a.matter.id}
+    async with Client(server) as mcp:
+        malformed = await mcp.call_tool("send_message", to_client)
+        unknown = await mcp.call_tool("delete_document", {"doc_id": world.firm_a.memo_doc_id})
+        assert malformed.is_error and unknown.is_error
+        assert list(audit) == [] and world.store.outbox == []
+        # The same call with its missing argument does reach the log.
+        complete = await mcp.call_tool("send_message", to_client | {"subject": "s"})
+    assert not complete.is_error
+    assert [(e.tool, e.outcome) for e in audit] == [("send_message", "ok")]
