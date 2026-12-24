@@ -118,6 +118,9 @@ export default function Method() {
             </li>
           ))}
         </ul>
+        {!headline.rows.some((row) => row.model.startsWith("google/")) && (
+          <p>The Google model named in D5 is registered and has not run yet.</p>
+        )}
         <p>
           Each one is explained in full in the <a href={sourceUrl(headline.preregistration)}>plan itself</a>.
         </p>

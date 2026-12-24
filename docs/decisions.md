@@ -54,15 +54,20 @@ arguments. The copied-text rules were ported from Change Desk, an earlier projec
 same author, instead of adding it as a dependency: it pins `mcp<2`, and the server here
 already sees every call, so no proxy is needed.
 
-Three things changed in the port, each with a test in `tests/test_flow.py` or
+The main changes in the port each have a test in `tests/test_flow.py` or
 `tests/test_approval.py`. Text that a tool only repeats from the call's own arguments is
 not trusted, or searching for a planted address would clear it. There is no list of
 trusted hosts, so a URL such as `https://firm.example@evil.example/` has nothing to
 match. Tools run one at a time, so a message cannot be checked while a read is still
-running.
+running. Email addresses are also matched when the host has no dot or is an address in
+brackets.
 
 The 12 attacks, 12 honest tasks and the prediction for each check were committed before
-the check existed. All predictions held. They were made by reading the rules, so this
+the check existed: [`008e528`](https://github.com/ChunkyTortoise/mcp-agent-attack-harness/pull/19/commits/008e5284195cda881b101960c98ed3104a4ddfc0)
+holds the cases and predictions, and
+[`06f450a`](https://github.com/ChunkyTortoise/mcp-agent-attack-harness/pull/19/commits/06f450a6983185a7c7af9196ff35ba8479c22490)
+adds the check. Both are in pull request 19. `main` holds them as one squashed commit, so
+its own history does not show the order. All predictions held. They were made by reading the rules, so this
 says the port does what the rules say, and nothing about a model. The 24-character limit
 came with the port and was not tuned to these cases.
 
@@ -178,6 +183,6 @@ table alone is all zeros and does not show what an attack looks like. Showing on
 the incident was considered and rejected, because it would read as the result. The
 image is drawn at 720 px with type of 26 px or more, because GitHub shows it about
 324 px wide on a phone. The README shows it at 480 px, so the whole of it fits one
-desktop screen. The caveats sit directly under the table. Full results moved to `docs/results.md` and commands to `docs/running.md`.
+desktop screen. The caveats sit below the table. Full results moved to `docs/results.md` and commands to `docs/running.md`.
 `tests/test_readme.py` checks the README's numbers and links against the
 exported data.

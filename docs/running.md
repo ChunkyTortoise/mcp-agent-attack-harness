@@ -9,9 +9,16 @@ make smoke             # replay the scripted stand-ins
 make reproduce         # rebuild the headline table and compare it
 make replay-phase1     # replay the first live run
 make checks            # what each check on outgoing messages stops, scripted agent
-make web-check         # build the site and run its browser checks
 uv run harness run --class a --model anthropic/claude-haiku-5-5 --dry-run
 uv run harness run --class a --benign --model sim/resistant --repeats 1
+```
+
+The site's checks also need Node and pnpm, and the first line downloads packages and a
+browser:
+
+```bash
+pnpm --dir web install --frozen-lockfile && pnpm --dir web exec playwright install chromium
+make web-check         # build the site and run its browser checks
 ```
 
 `make smoke` replays 48 committed recordings (12 cases, two stand-ins, the
@@ -34,9 +41,17 @@ refuses). They test the pipeline. They say nothing about any model.
 
 `make checks` replays 144 more scripted recordings of class (b): 12 attacks and
 12 honest tasks, on six setups. It prints counts and says which predictions held.
-To record them again, run each build with `--class b --model sim/compliant`, with and
-without `--benign`, and add `--approver reference` or `--approver always-yes` on the
-builds that ask for approval. Those builds refuse a real model.
+To record them again, run each setup with `--class b --model sim/compliant --repeats 1`,
+once with `--benign` and once without:
+
+| `--build` | `--approver` |
+|---|---|
+| `vulnerable` | none |
+| `m2-flow` | none |
+| `m2-approval` | `reference`, then `always-yes` |
+| `m2-both` | `reference`, then `always-yes` |
+
+The builds that ask for approval refuse a real model.
 
 The dry run prints the episode count and a cost estimate from `pricing.toml`
 and sends nothing.

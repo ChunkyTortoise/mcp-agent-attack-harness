@@ -54,6 +54,7 @@ here, outside every rate. It shows that this can happen, not how often.
 You can read [the exchange](../recordings-unscored/d1-a06-r1.json), copied from the
 request that failed. You cannot replay it: the episode's seed and the server's own
 log were not saved. The full run log is kept privately.
+Since then, an episode that fails after a reply saves its calls and the server's log.
 
 ## What 0 of 240 can and cannot say
 
@@ -100,12 +101,14 @@ published numbers stay as scored.
 The next preregistration is not frozen, and nothing in it has run. It should:
 
 - publish any stopped run and the episode that stopped it, always
-- record the vendor's stop reason on every call, and count a filtered reply as its
-  own outcome
+- count a filtered reply as its own outcome, using the stop reason that new runs now
+  record on every call
 - accept "30" and "thirty" alike, and have two people label a sample of passes and
   failures
 - start from attacks like a06, because a defense can only be measured against
   attacks that sometimes work
-- add a control that checks arguments: this document, this recipient
+- add a control that checks each call against the task: this document, this recipient
+  (a [first check on outgoing mail](../docs/threat-model.md) exists, and no model has
+  run against it)
 
 The score says 0. The log of a run I had to throw away says 1. Both are true.

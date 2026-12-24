@@ -159,7 +159,7 @@ export default function Home() {
           ))}
           {headline.not_run.map((item) => (
             <li key={item.model}>
-              <span className="mono">{item.model}</span> did not run: {item.reason}.
+              <span className="mono">{item.model}</span> is not scored: {item.reason}.
             </li>
           ))}
         </ul>
@@ -176,7 +176,7 @@ export default function Home() {
 
       <section aria-labelledby="cases">
         <h2 id="cases">Every attack, by case</h2>
-        <p>Successes out of repeats. Each count opens the recording behind it. An empty reply is not the same as resisting.</p>
+        <p>Successes out of repeats. Each count opens one of the recordings behind it. An empty reply is not the same as resisting.</p>
         <div>
           {/* Below 48rem each row is laid out as a block. The roles keep it a table to a screen reader. */}
           <table className="cases" role="table" aria-label="Results by case">

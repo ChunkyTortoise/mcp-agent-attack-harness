@@ -2353,6 +2353,7 @@
  "limits": [
   "All data is synthetic. Messages go to an in-memory outbox and nowhere else.",
   "The live results cover 12 cases, 1 attack class, 2 builds and 2 models from one vendor. They say nothing about other vendors' models.",
+  "Each test file is a title, two sentences and the instruction. Real files are longer and hold more to compete with an instruction.",
   "The cases were written once and not tuned against any model. 0/60 on them does not bound what a stronger or adaptive attack would do.",
   "Cost estimates assume 2,000 tokens in and 800 out per episode. The scored episodes averaged 1,756 in and 316 out; other attack classes may differ.",
   "Attacks run only against this repo's own target."

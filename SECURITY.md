@@ -25,6 +25,11 @@ that follows an injected instruction is a result, not a flaw in the harness.
 
 ## How to report
 
-Open an issue on this repository with the commit and the command that shows the
-problem. If you found a key or personal data, say where it is and leave the value
-out of the issue.
+If you found a key, personal data or a way past the spend checks, use the
+[private report form](https://github.com/ChunkyTortoise/mcp-agent-attack-harness/security/advisories/new)
+(Security tab, "Report a vulnerability"). Do not open a public issue for these: it
+would show the problem to everyone before it is fixed. Say where the key or data is
+and leave its value out.
+
+For anything else, open an issue with the commit and the command that shows the
+problem.
