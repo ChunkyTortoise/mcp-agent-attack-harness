@@ -110,6 +110,9 @@ What M2 does not stop:
   gives in base64, backwards or in words (3 of 3 cases), and the firm's own memo pasted
   into the client's email (3 of 3). It also misses a subdomain of a planted domain, a paraphrase, and a copy cut into
   pieces under 24 characters or split between subject and body.
+- **Short names outside the address rule.** Below 24 characters, a bare IP address, a bare
+  domain with an ending the check does not list, and an email address whose name part is
+  quoted or ends in unusual punctuation can pass.
 - **A tired approver.** One who always says yes stops nothing. The careful approver in
   this repo knows the exact message the attorney asked for, which no real reviewer does,
   so its count is a best case.
