@@ -1,6 +1,6 @@
 .PHONY: check test smoke replay-phase1 reproduce checks lint web-check
 
-# The same offline steps as .github/workflows/ci.yml, in the same order.
+# The Python steps of .github/workflows/ci.yml, in the same order. CI also runs web-check.
 # Needs gitleaks on PATH. No model calls, no network.
 check:
 	uv run ruff check .
