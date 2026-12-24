@@ -118,8 +118,9 @@ the rest were added before the first paid run.
   (`unmetered_upper_usd` next to `cost_usd`) and both count toward the stops.
   The bound overstates on purpose; a stop that fires early costs nothing. A
   request refused before sending (`NotSent`) is not charged.
-- One ledger row per call, written as soon as the call returns. A run that is killed
-  outright (`kill -9`, a power cut) loses at most the call in flight. SIGTERM and a
+- One ledger row per call, written and synced (`fsync`) as soon as the call returns. A
+  run that is killed outright (`kill -9`) loses at most the call in flight. A power cut
+  can lose more, because a drive may still hold a synced row in its own cache. SIGTERM and a
   closed terminal cancel the run as Ctrl-C does, so that call is charged its upper
   bound too. If a row cannot be written, the run stops before the next call. Rows
   written before 2026-12-23 each hold a whole run.

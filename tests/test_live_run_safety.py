@@ -89,6 +89,22 @@ def test_a_killed_run_leaves_its_spend_in_the_ledger(tmp_path, name):
         assert "stopped by a signal" in err and "Traceback" not in err
 
 
+def test_a_ledger_row_is_synced_to_disk_before_the_next_call(tmp_path, monkeypatch):
+    path, synced, real = tmp_path / "l.jsonl", [], os.fsync
+
+    def fsync(fd):
+        assert os.fstat(fd).st_ino == path.stat().st_ino
+        synced.append(path.read_text())
+        real(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    row = {"run_id": "r", "model": "m", "episodes": 1, "input_tokens": 1, "output_tokens": 1}
+    for _ in range(2):
+        budget.Ledger(path).append(**row, cost_usd=0.1)
+    # Each sync came after its whole row was written.
+    assert [text.count("\n") for text in synced] == [1, 2]
+
+
 def test_a_run_under_nohup_ignores_the_closed_terminal(tmp_path):
     child = _start(tmp_path, "nohup")
     child.send_signal(signal.SIGHUP)
