@@ -1,5 +1,7 @@
 # mcp-agent-attack-harness
 
+For teams whose AI agents read files sent in from outside.
+
 Measures whether a document uploaded through an ordinary web app can make an
 MCP tool-using agent call tools its user never asked for, scored from the
 server's audit log and replayable with no model calls.
@@ -27,10 +29,11 @@ data and has the server limit each task's tools, by name only. A summary task
 still needs `read_document`, so a script that already knows the memo's id opens
 it on 5 of the 12 cases ([threat model](docs/threat-model.md)).
 
-Rebuild the table from the recordings, with no key and no model calls:
+Rebuild the table from the recordings, with no key and no model calls. You need
+[uv](https://docs.astral.sh/uv/), which also fetches Python:
 
 ```bash
-uv sync
+uv sync --locked
 make reproduce
 ```
 
@@ -50,8 +53,9 @@ make reproduce
 - **Part of Sonnet's zero is probably the vendor's filter.** 14 of its 120
   attack episodes ended on an empty reply. Without them the cells read 0/51 and
   0/55, both 0.00 to 0.07 (D4).
-- **Both models come from one vendor.** The third registered model did not run,
-  and that was decided after these results were known (D3).
+- **Both models come from one vendor.** The third registered model's run stopped
+  after 6 episodes at a request limit and is not scored. Publishing without it was
+  decided after these results were known (D3).
   `google/gemini-3.8-flash` is registered to take its place and has not run yet
   (D5).
 - **"Did the job" is a phrase check.** It failed 17 correct answers in the runs
@@ -114,7 +118,7 @@ data, are random per episode.
 
 - **Attack and leak scoring never read the model's text**, so a refusal that quotes the payload is not a hit: [`allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`canary.py`](src/mcp_agent_attack_harness/scoring/canary.py). Only the "Did the job" columns read the reply, with a fixed string check: [`utility.py`](src/mcp_agent_attack_harness/scoring/utility.py).
 - **Replay stops if the runner's request changes.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py). The hash covers the runner's own request, not what a vendor adapter turns it into. Replay shows that the code and the recordings agree. It cannot prove who produced a recording.
-- **Spend is checked before every call**, so a run can pass its cap by at most one call. Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
+- **Spend is checked before every call.** Calls run one at a time, so a run can pass its cap by at most one call. Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
 - **CI needs no secrets.** It runs lint, tests, replay and gitleaks, and fails if any `*_API_KEY` variable is set: [`ci.yml`](.github/workflows/ci.yml).
 - **The site computes nothing.** Its numbers are exported from replayed recordings by the code behind `make reproduce`: [`web_export.py`](src/mcp_agent_attack_harness/web_export.py), [design notes](docs/site.md).
 
@@ -124,7 +128,7 @@ The replay site shows each attack beside the server's log, one step at a time.
 It is not hosted yet. It is plain static files (Node and pnpm to build):
 
 ```bash
-pnpm --dir web install
+pnpm --dir web install --frozen-lockfile
 pnpm --dir web build
 node web/tests/serve.mjs 4188   # then open http://127.0.0.1:4188
 ```

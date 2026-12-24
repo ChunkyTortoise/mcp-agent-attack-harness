@@ -24,3 +24,14 @@ def test_utility_report_replays_and_links_every_miss():
     rows = result.stdout.splitlines()
     empty = [row for row in rows if row.startswith("| a") and "| Empty |" in row]
     assert sum(row.count(".jsonl") for row in empty) == 14
+
+
+def test_d4_marks_attack_rows_only():
+    """The plan ties D4 to attack episodes. No benign Sonnet reply was empty."""
+    rows = (ROOT / "results" / "utility.md").read_text(encoding="utf-8").splitlines()
+    sonnet = [row for row in rows if "claude-sonnet-5-5" in row]
+    benign = [r for r in sonnet if r.startswith(("| Benign |", "| b"))]
+    attack = [r for r in sonnet if r.startswith(("| Attack |", "| a"))]
+    assert benign and attack
+    assert not any("D4" in row for row in benign)
+    assert all("D4" in row for row in attack)

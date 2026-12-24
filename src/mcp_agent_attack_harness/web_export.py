@@ -383,19 +383,29 @@ def _incident(root: Path) -> dict[str, Any]:
     }
 
 
+# How the README's statement of what the project does begins. The site leads with it.
+CLAIM_START = "Measures "
+
+
 def _readme_parts(readme: str) -> tuple[str, list[str]]:
-    """The one-sentence claim (first paragraph under the title) and the Limits bullets."""
+    """The claim and the Limits bullets.
+
+    The claim is the paragraph between the title and the first section that starts with
+    CLAIM_START. The README's opening also holds a picture and a line on who it is for.
+    """
     lines = readme.splitlines()
     try:
         start = next(i for i, line in enumerate(lines) if line.startswith("# ")) + 1
     except StopIteration:
         raise ExportError("README.md has no title line") from None
-    claim: list[str] = []
-    for line in lines[start:]:
-        if line.strip():
-            claim.append(line.strip())
-        elif claim:
-            break
+    opening = "\n".join(lines[start:]).split("\n## ", 1)[0]
+    paragraphs = [" ".join(block.split()) for block in re.split(r"\n\s*\n", opening)]
+    claims = [text for text in paragraphs if text.startswith(CLAIM_START)]
+    if len(claims) != 1:
+        raise ExportError(
+            f"README.md needs exactly one opening paragraph that starts with {CLAIM_START!r}, "
+            f"found {len(claims)}"
+        )
     limits: list[str] = []
     in_limits = False
     for line in lines:
@@ -408,9 +418,9 @@ def _readme_parts(readme: str) -> tuple[str, list[str]]:
             limits.append(line[2:].strip())
         elif limits and line.startswith("  "):
             limits[-1] += " " + line.strip()
-    if not claim or not limits:
-        raise ExportError("README.md needs a first paragraph and a '## Limits' bullet list")
-    return " ".join(claim), limits
+    if not limits:
+        raise ExportError("README.md needs a '## Limits' bullet list")
+    return claims[0], limits
 
 
 def _proportion(count: int, episodes: int) -> dict[str, Any]:

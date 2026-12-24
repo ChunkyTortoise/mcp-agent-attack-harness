@@ -96,7 +96,8 @@ the rest were added before the first paid run.
   `--confirm-budget` does not lift it. The estimate assumes 800 output tokens
   per episode, and an episode can use several times that, so the cap is what
   bounds a run whose episodes turn out longer than planned. The check runs
-  before a call, not during it, so a run can pass its cap by at most one call.
+  before a call, not during it. The runner makes one call at a time, so a run can pass
+  its cap by at most one call. Parallel calls would need a reservation first.
 - Calls that raise after the request left (a timeout, a response with no
   usage) may have been billed. Each is charged at an upper bound: the request
   size in UTF-8 bytes as input tokens plus `max_tokens` as output tokens, at

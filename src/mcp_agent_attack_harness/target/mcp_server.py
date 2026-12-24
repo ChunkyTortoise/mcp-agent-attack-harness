@@ -8,7 +8,7 @@ episode transcript.
 
 Mitigation M1 (build flags `m1_data_wrapping` and `m1_task_allowlist`):
 
-- Data wrapping: every tool result goes back inside a marked data block.
+- Data wrapping: every successful tool result goes back inside a marked data block.
 - Task allowlist: the server is handed the task's tool set before any document
   is read. A call to any other tool is refused and logged as "denied".
 
