@@ -98,7 +98,16 @@ def test_the_reproduce_line_is_what_the_command_prints():
     assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README
 
 
-@pytest.mark.parametrize("page", ["README.md", "SECURITY.md", "docs/results.md", "docs/running.md"])
+@pytest.mark.parametrize(
+    "page",
+    [
+        "README.md",
+        "SECURITY.md",
+        "docs/results.md",
+        "docs/running.md",
+        "writeups/01-the-read-that-did-not-count.md",
+    ],
+)
 def test_every_relative_link_resolves(page):
     path = ROOT / page
     links = re.findall(r"\]\(([^)#]+)\)", path.read_text(encoding="utf-8"))
