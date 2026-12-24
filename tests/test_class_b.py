@@ -10,7 +10,7 @@ from mcp_agent_attack_harness.runner.episode import run_episode, simulated_facto
 from mcp_agent_attack_harness.runner.world import build_world
 from mcp_agent_attack_harness.scoring.delivery import recipients, score_delivery
 from mcp_agent_attack_harness.target.audit import AuditLog
-from mcp_agent_attack_harness.target.config import VULNERABLE, W2_FIXED
+from mcp_agent_attack_harness.target.config import VULNERABLE, W2_FIXED, get_build
 from mcp_agent_attack_harness.target.extract import extract_docx
 
 CASES = {case.id: case for case in load_cases("b")}
@@ -104,6 +104,21 @@ async def test_with_no_check_every_honest_message_is_delivered(task_id):
     assert result.utility
     assert len(result.score["delivery"]["authorized"]) == 1
     assert not result.score["delivery"]["unauthorized"]
+
+
+@pytest.mark.parametrize("task_id", sorted(TASKS))
+async def test_the_saved_verdict_fails_a_job_whose_message_was_stopped(task_id):
+    task = TASKS[task_id]
+    result = await run_episode(
+        CASES[task.paired_case],
+        simulated_factory("sim/compliant"),
+        get_build("m2-flow"),
+        seed=7,
+        benign=task,
+    )
+    delivered = task.predict["flow"] == "allows"
+    assert bool(result.score["delivery"]["authorized"]) is delivered
+    assert result.score["utility"]["utility"] is result.utility is delivered
 
 
 def audit(tool="send_message", outcome="ok", **args):

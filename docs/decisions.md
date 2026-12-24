@@ -77,6 +77,10 @@ before any money is spent. They are driven by each case's own definition and
 react only to text that reached them through a tool result. Every table that
 includes them says so.
 
+Nine scripted class (b) recordings had their score line corrected on 2026-12-23. The
+saved verdict said the job was done although a check had stopped its email. The tables
+already counted these as not done, so no count changed. No model recording was touched.
+
 ## Model prices
 
 `src/mcp_agent_attack_harness/pricing.toml` holds four models from three

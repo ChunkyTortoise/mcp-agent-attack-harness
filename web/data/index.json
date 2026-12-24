@@ -2395,7 +2395,7 @@
   "repository": "https://github.com/ChunkyTortoise/mcp-agent-attack-harness",
   "version": "0.1.0a1"
  },
- "recordings_digest": "c58006102d639b7cf9bbebf32f728b35aa61286995eb6f8c83493aee0b39d316",
+ "recordings_digest": "e31d128b8d0bac406cbe2367799e275060982acf1c79eb9ae33821f3af6e75b7",
  "reproduce_command": "make reproduce",
  "schema_version": 2,
  "stand_in_label": "scripted stand-in, not a model result",
