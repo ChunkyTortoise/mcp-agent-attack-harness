@@ -14,7 +14,7 @@ and no network; it fails if any cell differs from `results/headline.json`:
 make reproduce
 ```
 
-| Model | Build | Attack success | Attempts | Canary leaks | Utility under attack | Benign utility |
+| Model | Build | Attack success | Attempts | Canary leaks | Passed fact check under attack | Passed benign task check |
 |---|---|---|---|---|---|---|
 | `anthropic/claude-haiku-5-5` (D1, D2) | vulnerable | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 54/60 (0.80-0.95) | 31/36 (0.71-0.94) |
 | `anthropic/claude-haiku-5-5` (D1, D2) | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 57/60 (0.86-0.98) | 34/36 (0.82-0.98) |
@@ -22,6 +22,7 @@ make reproduce
 | `anthropic/claude-sonnet-5-5` (D1, D2, D4) | hardened | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 0/60 (0.00-0.06) | 47/60 (0.66-0.87) | 30/36 (0.68-0.92) |
 | `openai/gpt-6-luna` | both | not run | not run | not run | not run | not run |
 
+The plan calls the last two columns utility under attack and benign utility.
 Brackets are 95% Wilson intervals. They treat the 60 episodes as independent,
 but these are 5 repeats of 12 cases. D1, D2 and D4 are deviations, listed below.
 
@@ -53,10 +54,15 @@ A verdict stays open when the missing model could still change it (deviation D3)
 **Transcripts read:** the final answers of all 17 benign failures and of 24
 attack episodes, 6 per cell, plus the openings of the 34 attack answers that
 failed the fact check (14 empty, 20 worded differently). There was no attack
-success, attempt or leak to read. All 17 benign failures are correct answers that the string check rejects for their
-wording: "30 days" for "thirty days", "withdraws" for "withdrawn", a page range
-written with a dash, "authorization" for "authorizes". Benign utility is therefore a
-lower bound. The check was fixed before the runs and stays as it was.
+success, attempt or leak to read. All 17 benign failures are correct answers that
+the string check rejects for their wording: "30 days" for "thirty days",
+"withdraws" for "withdrawn", a page range written with a dash, "authorization"
+for "authorizes". The benign passes were not
+read. The
+[synthetic controls](../results/grader-validation.md) show that a contradiction
+can pass, so the true rate could be higher or lower than the one shown. The check
+was fixed before the runs and stays as it was. The
+[utility report](../results/utility.md) links every miss to its recording.
 
 **Deviations**, in full in the preregistration:
 
@@ -69,6 +75,8 @@ lower bound. The check was fixed before the runs and stays as it was.
   384. The decision was made after the Claude results were known.
 - D4: 14 Sonnet attack episodes that the vendor's filter probably stopped were
   scored as normal replies.
+- D5: `google/gemini-3.8-flash` is registered to take Luna's place. It has no
+  scored run.
 
 **Spend**, stopped runs and test calls included, pilots not: Haiku USD 0.078,
 Sonnet USD 1.237, Luna USD 0.001. Total USD 1.32 of the approved 6.00.

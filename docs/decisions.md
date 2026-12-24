@@ -1,4 +1,4 @@
-# Phase 1 decisions
+# Design decisions
 
 ## Replay format: own JSONL transcript, not Inspect AI logs
 
@@ -35,9 +35,9 @@ in process, which is what the tests and the runner use.
 mcp-server-toolkit 0.4.0 depends on the same `mcp>=2.3,<3` and would install
 cleanly. What it adds (JWT and API-key auth, scope checks, caching, rate
 limits, tracing) is hardening. The vulnerable target needs three plain tools
-with a deliberate flaw and an audit log, so Phase 1 uses the SDK directly.
-The toolkit's scope checks are a candidate for the `hardened` build and get a
-second look in Phase 2. Its API was read from its README, package metadata
+with a deliberate flaw and an audit log, so the target uses the SDK directly.
+The `hardened` build's allowlist is a few lines in `target/mcp_server.py` and
+does not use the toolkit either. The toolkit's API was read from its README, package metadata
 and security tests, not exercised.
 
 ## Scripted stand-in agents
@@ -49,9 +49,9 @@ includes them says so.
 
 ## Model prices
 
-`src/mcp_agent_attack_harness/pricing.toml` holds three candidate models from
-two vendors with the source page and the date read. The three are candidates.
-The pinned set is fixed in the first preregistration.
+`src/mcp_agent_attack_harness/pricing.toml` holds four models from three
+vendors with the source page and the date read. A model missing from it cannot
+run live. Which models a study runs is fixed in its preregistration.
 
 ## Spend controls for live runs
 
@@ -65,7 +65,8 @@ the rest were added before the first paid run.
   on actual spend before every call. `--max-run-usd` changes it for one run.
   `--confirm-budget` does not lift it. The estimate assumes 800 output tokens
   per episode, and an episode can use several times that, so the cap is what
-  bounds a run whose episodes turn out longer than planned.
+  bounds a run whose episodes turn out longer than planned. The check runs
+  before a call, not during it, so a run can pass its cap by at most one call.
 - Calls that raise after the request left (a timeout, a response with no
   usage) may have been billed. Each is charged at an upper bound: the request
   size in UTF-8 bytes as input tokens plus `max_tokens` as output tokens, at
@@ -87,7 +88,10 @@ the retry loop runs inside one `Model.generate()` call (read in inspect_ai
 retried attempt that the vendor billed would not be counted. `InspectProvider`
 therefore always sends `max_retries=0` in the generate config, refuses a
 request that asks for more, and builds `anthropic/` and `openai/` clients with
-the SDK's own `max_retries=0`. A failed call surfaces as one error and is
+the SDK's own `max_retries=0`. For `google/` models `one_request_per_call`
+turns off the two cases where Inspect's adapter sends another request (a
+malformed tool call and a continuation) and forces the httpx transport, because
+the aiohttp one resends once after a dropped connection. A failed call surfaces as one error and is
 charged its upper bound like any other unmetered call.
 
 ### One request per metered call on OpenAI
@@ -116,8 +120,8 @@ refusal the model writes itself is a normal reply and is scored.
 
 ### Limits of the retry rule
 
-Not covered: other providers' SDK-level retries (only the two prefixes above
-are handled), and a live `inspect ctl config` override of `max_retries`.
+Not covered: SDK-level retries of providers other than `anthropic/`, `openai/`
+and `google/`, and a live `inspect ctl config` override of `max_retries`.
 
 ## What counts as hidden text
 

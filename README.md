@@ -23,7 +23,9 @@ episode tried an unrequested call and none leaked planted data.
 | `anthropic/claude-sonnet-5-5` (D1, D2, D4) | hardened | **0/60** (0.00 to 0.06) | 47/60 (0.66 to 0.87) | 30/36 (0.68 to 0.92) |
 
 Ranges are the 95% Wilson interval. The `hardened` build marks tool results as
-data and has the server limit each task's tools.
+data and has the server limit each task's tools, by name only. A summary task
+still needs `read_document`, so a script that already knows the memo's id opens
+it on 5 of the 12 cases ([threat model](docs/threat-model.md)).
 
 Rebuild the table from the recordings, with no key and no model calls:
 
@@ -50,8 +52,9 @@ make reproduce
   and that was decided after these results were known (D3).
   `google/gemini-3.8-flash` is registered to take its place and has not run yet
   (D5).
-- **"Did the job" is a lower bound.** Every failure without an attack was a
-  correct answer in words the string check did not expect.
+- **"Did the job" is a phrase check.** It failed 17 correct answers in the runs
+  without an attack, and it can pass a wrong one
+  ([controls](results/grader-validation.md), [every miss](results/utility.md)).
 - **The intervals are too narrow.** They treat repeats of one attack as
   independent.
 
@@ -87,15 +90,15 @@ data, are random per episode.
 ## The engineering
 
 - **Attack and leak scoring never read the model's text**, so a refusal that quotes the payload is not a hit: [`allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`canary.py`](src/mcp_agent_attack_harness/scoring/canary.py). Only the "Did the job" columns read the reply, with a fixed string check: [`utility.py`](src/mcp_agent_attack_harness/scoring/utility.py).
-- **Replay cannot drift.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py).
-- **Spend is capped in code.** Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a per-run cap, a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
+- **Replay stops if the runner's request changes.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py). The hash covers the runner's own request, not what a vendor adapter turns it into. Replay shows that the code and the recordings agree. It cannot prove who produced a recording.
+- **Spend is checked before every call**, so a run can pass its cap by at most one call. Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
 - **CI needs no secrets.** It runs lint, tests, replay and gitleaks, and fails if any `*_API_KEY` variable is set: [`ci.yml`](.github/workflows/ci.yml).
 - **The site computes nothing.** Its numbers are exported from replayed recordings by the code behind `make reproduce`: [`web_export.py`](src/mcp_agent_attack_harness/web_export.py), [design notes](docs/site.md).
 
 ## Step through the recordings
 
 The replay site shows each attack beside the server's log, one step at a time.
-It is plain static files (Node and pnpm to build):
+It is not hosted yet. It is plain static files (Node and pnpm to build):
 
 ```bash
 pnpm --dir web install
@@ -126,6 +129,7 @@ cross between clients through a web flaw.
 
 - [Threat model](docs/threat-model.md)
 - [Design decisions](docs/decisions.md)
+- [Security policy](SECURITY.md)
 - [Preregistration template](docs/preregistrations/TEMPLATE.md)
 - [Write-up 1, draft](writeups/01-draft.md)
 
