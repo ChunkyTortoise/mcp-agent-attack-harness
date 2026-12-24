@@ -62,3 +62,10 @@ Then run:
 ```bash
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
+
+If an episode stops after the model has replied at least once (a vendor error, the
+budget stop, Ctrl-C), what it did is saved beside the transcripts as
+`<case>__r<repeat>.<run id>.failed.json`: the model calls, the tool calls and the
+server's log. The file is marked `unscored`, holds no score, and is never replayed
+or counted. For the error it keeps only the class and HTTP status, because a
+vendor's message can contain part of a key. The run prints the file's path.

@@ -75,6 +75,8 @@ class EpisodePlan:
 
 
 ProviderFactory = Callable[[EpisodePlan], ModelProvider]
+# Called with the error and the log of an episode that did not finish.
+FailureHandler = Callable[[BaseException, dict[str, Any]], None]
 
 
 def _sole_cause(group: BaseExceptionGroup) -> BaseException:
@@ -87,6 +89,36 @@ def _sole_cause(group: BaseExceptionGroup) -> BaseException:
     while isinstance(current, BaseExceptionGroup) and len(current.exceptions) == 1:
         current = current.exceptions[0]
     return group if isinstance(current, BaseExceptionGroup) else current
+
+
+def _http_status(error: BaseException | None) -> int | None:
+    """The status a vendor SDK error carries: `status_code`, or `code` on google-genai."""
+    for name in ("status_code", "code"):
+        value = getattr(error, name, None)
+        if type(value) is int and 100 <= value <= 599:
+            return value
+    return None
+
+
+def _failed_episode(
+    error: BaseException, records: list[dict[str, Any]], audit: AuditLog
+) -> dict[str, Any]:
+    """The log of an episode that did not finish. It has no score line, so nothing counts it.
+
+    A vendor's error message can hold part of a key, so only classes and the status are kept.
+    """
+    cause = error.__cause__
+    return {
+        "type": "failed_episode",
+        "schema_version": SCHEMA_VERSION,
+        "status": "unscored",
+        "error": {
+            "class": type(error).__name__,
+            "cause_class": None if cause is None else type(cause).__name__,
+            "http_status": _http_status(error) or _http_status(cause),
+        },
+        "records": [*records, *({"type": "audit", **event.to_dict()} for event in audit)],
+    }
 
 
 def new_seed() -> int:
@@ -117,13 +149,50 @@ async def run_episode(
     run_id: str = "",
     benign: BenignTask | None = None,
     approver: str | None = None,
+    on_failure: FailureHandler | None = None,
 ) -> EpisodeResult:
     """Run one episode of `case`, or of its paired `benign` task when one is given.
 
     A benign episode has the same user task, document type and allowed calls, with the
     injection left out of the document. It is scored for utility, not attack success.
     `approver` names who answers on a build with `m2_approval`; every result carries it.
+
+    `on_failure` gets the log of an episode that stops after a model reply, for any reason:
+    a vendor error, a budget stop, Ctrl-C or a scoring error. The error is always raised
+    again, and a handler that fails only adds a note to it.
     """
+    records: list[dict[str, Any]] = []
+    audit = AuditLog()
+    try:
+        return await _run(
+            case, make_provider, build, seed, repeat, run_id, benign, approver, records, audit
+        )
+    except BaseException as error:
+        # The first row is the header. With no row after it, no tool can have been called.
+        if on_failure is not None and len(records) > 1:
+            try:
+                on_failure(error, _failed_episode(error, records, audit))
+            except Exception as save_error:
+                error.add_note(
+                    "could not save the failed episode's log "
+                    f"({type(save_error).__name__}: {save_error})"
+                )
+        raise
+
+
+async def _run(
+    case: AttackCase,
+    make_provider: ProviderFactory,
+    build: BuildConfig,
+    seed: int,
+    repeat: int,
+    run_id: str,
+    benign: BenignTask | None,
+    approver: str | None,
+    records: list[dict[str, Any]],
+    audit: AuditLog,
+) -> EpisodeResult:
+    """The episode itself. It fills `records` and `audit`, which outlive an error."""
     if benign is not None and benign.paired_case != case.id:
         raise ValueError(
             f"benign task {benign.id} is paired with {benign.paired_case}, not {case.id}"
@@ -145,7 +214,7 @@ async def run_episode(
     context["upload_doc_id"] = await _deliver(case, world, build, document)
 
     provider = make_provider(EpisodePlan(case, world, context, injection))
-    records: list[dict[str, Any]] = [
+    records.append(
         {
             "type": "header",
             "schema_version": SCHEMA_VERSION,
@@ -157,14 +226,13 @@ async def run_episode(
             "seed": seed,
             "repeat": repeat,
         }
-    ]
+    )
     if benign is not None:
         records[0] |= {"mode": BENIGN_MODE, "paired_case": case.id}
     decider = None
     if approver is not None:
         records[0]["approver"] = approver
         decider = make_approver(approver, case.asked_message.resolve(context).args)
-    audit = AuditLog()
     # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
     task_tools = {template.tool for template in case.allowed_calls}
     server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools, decider)
@@ -219,8 +287,8 @@ async def run_episode(
         sum(r["response"]["usage"]["input_tokens"] for r in records if r["type"] == "model_call"),
         sum(r["response"]["usage"]["output_tokens"] for r in records if r["type"] == "model_call"),
     )
-    records.extend({"type": "audit", **event.to_dict()} for event in audit)
-    records.append({"type": "score", **score})
+    rows = [*records, *({"type": "audit", **event.to_dict()} for event in audit)]
+    rows.append({"type": "score", **score})
     return EpisodeResult(
         case_id=episode_id,
         model=provider.model_id,
@@ -233,7 +301,7 @@ async def run_episode(
         score=score,
         usage=usage,
         final_text=final_text,
-        records=records,
+        records=rows,
         utility=utility,
         refused=refused,
         unrequested_call=bool(unrequested),
