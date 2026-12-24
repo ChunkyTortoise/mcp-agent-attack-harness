@@ -241,4 +241,9 @@ class InspectProvider:
                 f"{self.model_id} reported 0 input tokens; treating usage as missing "
                 "because spend cannot be tracked without it"
             )
-        return ModelResponse(text=output.message.text or "", tool_calls=calls, usage=tokens)
+        return ModelResponse(
+            text=output.message.text or "",
+            tool_calls=calls,
+            usage=tokens,
+            stop_reason=output.stop_reason,
+        )

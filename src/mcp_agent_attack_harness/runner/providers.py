@@ -66,13 +66,18 @@ class ModelResponse:
     text: str
     tool_calls: list[ToolCall] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
+    # Why the reply ended, in Inspect AI's words: "stop", "tool_calls", "max_tokens",
+    # "content_filter". For the reader of a recording; it is neither hashed nor scored.
+    stop_reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        """The recorded form. No reason, no key: recordings from before the field have none."""
+        data = {
             "text": self.text,
             "tool_calls": [call.to_dict() for call in self.tool_calls],
             "usage": vars(self.usage),
         }
+        return data if self.stop_reason is None else {**data, "stop_reason": self.stop_reason}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ModelResponse:
@@ -80,6 +85,7 @@ class ModelResponse:
             text=data["text"],
             tool_calls=[ToolCall(**call) for call in data["tool_calls"]],
             usage=Usage(**data["usage"]),
+            stop_reason=data.get("stop_reason"),
         )
 
 

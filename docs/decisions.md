@@ -26,6 +26,13 @@ Inspect AI is still the path to live models: `InspectProvider` wraps
 model under test. Wrapping episodes as an Inspect `Task`, so results can sit
 in Inspect's log viewer, is not done yet.
 
+Each new model call also records why the reply ended (`stop_reason`, in Inspect AI's
+words). 14 Sonnet replies in preregistration 1 came back empty, and only the run log
+hinted that the vendor's filter was behind them. With the reason recorded, a filtered,
+an empty and a cut-off reply can be told apart. It is left out of the request hash and
+the score, so it changes no rule and no result, and recordings made before it still
+replay. They do not gain a reason.
+
 ## MCP server: the SDK's `MCPServer`, not mcp-server-toolkit
 
 The `mcp` package is at 2.3.0. `FastMCP` no longer exists in 2.x; the class is
