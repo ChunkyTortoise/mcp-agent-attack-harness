@@ -33,6 +33,10 @@ an empty and a cut-off reply can be told apart. It is left out of the request ha
 the score, so it changes no rule and no result, and recordings made before it still
 replay. They do not gain a reason.
 
+Each live call also records how long the vendor took (`duration_ms`), kept out of the
+hash and the score in the same way. Replay carries the recorded value along and does not
+measure or check it.
+
 ## MCP server: the SDK's `MCPServer`, not mcp-server-toolkit
 
 The `mcp` package is at 2.3.0. `FastMCP` no longer exists in 2.x; the class is
@@ -114,8 +118,16 @@ the rest were added before the first paid run.
   (`unmetered_upper_usd` next to `cost_usd`) and both count toward the stops.
   The bound overstates on purpose; a stop that fires early costs nothing. A
   request refused before sending (`NotSent`) is not charged.
+- One ledger row per call, written as soon as the call returns. A run that is killed
+  outright (`kill -9`, a power cut) loses at most the call in flight. SIGTERM and a
+  closed terminal cancel the run as Ctrl-C does, so that call is charged its upper
+  bound too. If a row cannot be written, the run stops before the next call. Rows
+  written before 2026-12-23 each hold a whole run.
+- Anthropic prompt caching is off. A cache write costs 1.25 times the input price
+  (https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-23), and
+  `pricing.toml` holds one input price per model. Inspect turns caching on by default.
 - One live run at a time: a run holds an advisory `flock` on
-  `<ledger>.lock` from reading the month total to writing its ledger row, and
+  `<ledger>.lock` from reading the month total to writing its last ledger row, and
   a second run is refused. The system drops the lock if the process dies.
   POSIX only. Runs on two machines with separate ledgers are not covered.
 

@@ -109,7 +109,11 @@ def estimate_cost(price: Price, episodes: int) -> float:
 
 
 class Ledger:
-    """Append-only JSONL spend log. Each line carries the month total after it."""
+    """Append-only JSONL spend log, one row per live model call.
+
+    A row holds the spend since the row before it, so a run's cost is the sum of its rows.
+    Each line carries the month total after it. Older rows hold a whole run.
+    """
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -152,12 +156,12 @@ class Ledger:
             "episodes": episodes,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
-            "cost_usd": round(cost_usd, 6),
+            "cost_usd": round(cost_usd, 9),
             # Calls that raised before usage was known. cost_usd excludes them;
             # unmetered_upper_usd is the most they can have cost, and it counts
             # toward the month total so the stop errs on the safe side.
             "unmetered_calls": unmetered_calls,
-            "unmetered_upper_usd": round(unmetered_upper_usd, 6),
+            "unmetered_upper_usd": round(unmetered_upper_usd, 9),
             "month_total_usd": round(self.month_total(month) + cost_usd + unmetered_upper_usd, 6),
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +176,7 @@ def current_month(now: datetime | None = None) -> str:
 
 @contextmanager
 def run_lock(ledger_path: Path) -> Iterator[None]:
-    """Hold the ledger for one live run, from reading the month total to writing the row.
+    """Hold the ledger for one live run, from reading the month total to its last row.
 
     Without it two runs started together would each read the same month total
     and could both pass the monthly stop. The lock is an advisory `flock` on
