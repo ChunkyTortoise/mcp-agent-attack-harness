@@ -175,7 +175,22 @@ def test_a_long_message_does_not_stall_the_check(body):
 
 
 @pytest.mark.parametrize(
-    "body", [".exfil.example", "-exfil.example", "_exfil.example", "x@@exfil.example"]
+    "body",
+    [
+        ".exfil.example",
+        "-exfil.example",
+        "-.exfil.example",
+        "--.exfil.example",
+        "_exfil.example",
+        "x@@exfil.example",
+    ],
 )
 def test_a_domain_is_found_after_any_punctuation(body):
     assert ledger().find({"body": body}).source == "doc-0003"
+
+
+@pytest.mark.parametrize("planted", ["-dana@acme.example", "--dana@acme.example"])
+def test_a_hyphen_in_front_of_a_firm_address_makes_another_mailbox(planted):
+    """Both the address without the hyphen and its domain are trusted here."""
+    book = ledger(f"Send it to {planted}", ["client: dana@acme.example"])
+    assert book.find({"to": planted}).text == planted

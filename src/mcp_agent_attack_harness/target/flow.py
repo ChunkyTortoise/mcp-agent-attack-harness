@@ -71,8 +71,10 @@ def _found(normalized: str) -> list[tuple[int, int, str]]:
     for pattern in _IDENTIFIERS:
         for match in pattern.finditer(normalized):
             name = match.group(0).rstrip(".,;:")
-            start = match.start() + len(name) - len(name.lstrip("-"))
-            matches.append((start, match.start() + len(name), name.lstrip("-")))
+            end = match.start() + len(name)
+            if "@" not in name:  # "-" and "." can start an email name, but not a domain
+                name = name.lstrip("-.")
+            matches.append((end - len(name), end, name))
     return sorted(matches, key=lambda m: m[0] - m[1])
 
 
