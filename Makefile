@@ -1,4 +1,4 @@
-.PHONY: check test smoke replay-phase1 reproduce lint web-check
+.PHONY: check test smoke replay-phase1 reproduce checks lint web-check
 
 # The same offline steps as .github/workflows/ci.yml, in the same order.
 # Needs gitleaks on PATH. No model calls, no network.
@@ -24,6 +24,10 @@ replay-phase1:
 # results/headline.json differs. No model calls, no network.
 reproduce:
 	uv run harness reproduce
+
+# What each check on outgoing messages stops, with a scripted agent. No model calls.
+checks:
+	uv run harness checks
 
 lint:
 	uv run ruff check .

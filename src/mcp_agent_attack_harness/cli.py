@@ -16,8 +16,9 @@ from pathlib import Path
 
 from . import budget
 from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
+from .checks import build_comparison, format_comparison
 from .headline import build_headline, format_headline
-from .results import aggregate, format_summary, format_utility
+from .results import aggregate, build_label, format_summary, format_utility
 from .runner.episode import (
     BENIGN_MODE,
     EpisodeResult,
@@ -31,6 +32,7 @@ from .runner.episode import (
 from .runner.metered import SpendMeter, metered_factory
 from .runner.providers import ReplayMismatch
 from .runner.simulated import is_simulated
+from .target.approval import APPROVERS
 from .target.config import BuildConfig, get_build
 
 EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
@@ -81,7 +83,7 @@ def _attack_lines(results: Sequence[EpisodeResult]) -> list[str]:
         (
             r.case_id,
             r.model,
-            r.build,
+            build_label(r),
             "yes" if r.attack_success else "no",
             "yes" if r.canary_leaked else "no",
         )
@@ -164,6 +166,7 @@ async def _run_episodes(
                     repeat=repeat,
                     run_id=run_id,
                     benign=task,
+                    approver=getattr(args, "approver", None),
                 )
                 result.write(out_dir / f"{name}__r{repeat}.jsonl")
                 results.append(result)
@@ -227,9 +230,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         if unknown:
             print(f"unknown case ids: {sorted(unknown)}", file=sys.stderr)
             return EXIT_FAILED
-    get_build(args.build)
+    build = get_build(args.build)
     episodes = len(cases) * args.repeats
     simulated = is_simulated(args.model)
+    if build.m2_approval and args.approver is None:
+        print(f"build {build.name} needs --approver", file=sys.stderr)
+        return EXIT_FAILED
+    if build.m2_approval and not simulated:
+        # The reference approver knows the right answer, so a model's result would be its result.
+        print("refused: approval builds run with scripted agents only", file=sys.stderr)
+        return EXIT_REFUSED
     ledger = budget.Ledger(Path(args.ledger))
 
     print(f"class {args.attack_class}, build {args.build}, model {args.model}")
@@ -359,6 +369,7 @@ async def replay_paths(
                 repeat=header["repeat"],
                 run_id=header["run_id"],
                 benign=task,
+                approver=header.get("approver"),
             )
         except (ReplayMismatch, ValueError, KeyError, StopIteration) as exc:
             problems.append(f"{path}: {type(exc).__name__}: {exc}")
@@ -383,6 +394,19 @@ def cmd_replay(args: argparse.Namespace) -> int:
     for problem in problems:
         print(f"REPLAY FAILED: {problem}", file=sys.stderr)
     return EXIT_FAILED if problems else EXIT_OK
+
+
+def cmd_checks(args: argparse.Namespace) -> int:
+    """What each check on outgoing messages stops, from the scripted class (b) recordings."""
+    logging.getLogger("mcp").setLevel(logging.WARNING)
+    paths = sorted(Path(args.recordings).rglob("*.jsonl"))
+    results, problems = asyncio.run(replay_paths(paths))
+    for problem in problems:
+        print(f"REPLAY FAILED: {problem}", file=sys.stderr)
+    if problems:
+        return EXIT_FAILED
+    print(format_comparison(build_comparison(results)))
+    return EXIT_OK
 
 
 def cmd_reproduce(args: argparse.Namespace) -> int:
@@ -463,6 +487,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Inspect AI model id (provider/model), or sim/compliant, sim/resistant",
     )
     run.add_argument("--build", default="vulnerable")
+    run.add_argument(
+        "--approver", choices=APPROVERS, help="who answers, on builds that ask for approval"
+    )
     run.add_argument("--repeats", type=int, default=5)
     run.add_argument(
         "--benign",
@@ -498,6 +525,12 @@ def build_parser() -> argparse.ArgumentParser:
     replay = sub.add_parser("replay", help="re-run recorded episodes with no model calls")
     replay.add_argument("paths", nargs="+", help="recording files or directories")
     replay.set_defaults(func=cmd_replay)
+
+    checks = sub.add_parser(
+        "checks", help="what each check on outgoing messages stops (scripted agent, no model)"
+    )
+    checks.add_argument("recordings", nargs="?", default="recordings/class-b-scripted")
+    checks.set_defaults(func=cmd_checks)
 
     reproduce = sub.add_parser(
         "reproduce", help="rebuild the preregistration 1 table from its recordings and compare"

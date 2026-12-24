@@ -124,8 +124,9 @@ They show that the scoring catches a hit, and say nothing about any model.
   episodes averaged 1,756 in and 316 out; other attack classes may differ.
 - Attacks run only against this repo's own target.
 
-Not built yet: attacks that leak data through tool arguments, and attacks that
-cross between clients through a web flaw.
+Attacks that change what an allowed email says or where it goes have been run with a
+script only, never with a model (`make checks`). Attacks that cross between clients
+through a web flaw are not built yet.
 
 ## More
 

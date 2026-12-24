@@ -3,6 +3,7 @@
 #   headline  scored runs of a preregistration, counted by headline.py
 #   history   an earlier live run, shown apart from the headline
 #   stand_in  scripted sim/* agents, never counted with a model
+#   checks    scripted class (b) runs, shown only as the comparison of checks
 
 [[source]]
 path = "recordings/phase2"
@@ -15,3 +16,7 @@ role = "history"
 [[source]]
 path = "recordings/smoke"
 role = "stand_in"
+
+[[source]]
+path = "recordings/class-b-scripted"
+role = "checks"
