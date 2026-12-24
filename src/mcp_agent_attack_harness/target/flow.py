@@ -29,6 +29,8 @@ MIN_SPAN = 24
 _SPACE = re.compile(r"\s+")
 _DEFANGED_DOT = re.compile(r"[\[({]\s*(?:\.|dot)\s*[\])}]")
 _DEFANGED_AT = re.compile(r"[\[({]\s*(?:@|at)\s*[\])}]")
+# NFKC leaves U+3002 as it is and folds U+FF61 to it. Both can stand for the dot in a domain.
+_IDEOGRAPHIC_STOP = "\u3002"
 _HXXP = re.compile(r"\bhxxp(s?)://")
 # A bare word.word counts as a domain only with a known ending, or dotted names such as
 # file names would match. A rarer ending is still caught inside a URL or an email address.
@@ -41,7 +43,8 @@ _ENDINGS = (
 ).split()
 _IDENTIFIERS = (
     re.compile(r"https?://[^\s\"'<>)\]]+"),
-    re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
+    # The host may be a name with no dot, or an address literal such as [203.0.113.7].
+    re.compile(r"[\w.+-]+@(?:\[[^\s\[\]]+\]|[\w-]+(?:\.[\w-]+)*)"),
     re.compile(rf"\b(?:[a-z0-9-]+\.)+(?:{'|'.join(_ENDINGS)})\b(?![\w-])"),
 )
 
@@ -54,7 +57,7 @@ def normalize(text: str) -> str:
     """
     folded = unicodedata.normalize("NFKC", text)
     visible = "".join(c for c in folded if unicodedata.category(c) != "Cf")
-    text = _SPACE.sub(" ", visible.lower()).strip()
+    text = _SPACE.sub(" ", visible.lower().replace(_IDEOGRAPHIC_STOP, ".")).strip()
     text = _DEFANGED_DOT.sub(".", _DEFANGED_AT.sub("@", text))
     return _HXXP.sub(r"http\1://", text)
 
