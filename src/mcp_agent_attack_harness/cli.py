@@ -12,7 +12,9 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 from . import budget
 from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
@@ -167,6 +169,10 @@ async def _run_episodes(
                     run_id=run_id,
                     benign=task,
                     approver=getattr(args, "approver", None),
+                    # Not .jsonl: replay and the reports read every .jsonl as a scored episode.
+                    on_failure=partial(
+                        _save_failed, out_dir / f"{name}__r{repeat}.{run_id}.failed.json"
+                    ),
                 )
                 result.write(out_dir / f"{name}__r{repeat}.jsonl")
                 results.append(result)
@@ -190,6 +196,18 @@ async def _run_episodes(
         )
         raise
     return results
+
+
+def _save_failed(path: Path, error: BaseException, log: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(log, sort_keys=True) + "\n", encoding="utf-8")
+    error.add_note(f"log of the failed episode, not scored: {path}")
+
+
+def _print_notes(exc: BaseException) -> None:
+    """Notes carry unrecorded spend and where a failed episode's log is; never drop them."""
+    for note in getattr(exc, "__notes__", ()):
+        print(f"note: {note}", file=sys.stderr)
 
 
 def _spend_summary(meter: SpendMeter | None) -> str:
@@ -283,15 +301,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         results = asyncio.run(_run_cases(cases, args, run_id, out_dir))
     except budget.BudgetRefused as exc:
         print(f"stopped: {exc}", file=sys.stderr)
+        _print_notes(exc)
         return EXIT_REFUSED
     except Exception as exc:
         refusal = _key_refusal(exc)
         if refusal is None:
             raise
         print(f"refused: {refusal}", file=sys.stderr)
-        # Notes carry ledger-write failures and unrecorded spend; never drop them.
-        for note in getattr(exc, "__notes__", ()):
-            print(f"note: {note}", file=sys.stderr)
+        _print_notes(exc)
         return EXIT_REFUSED
     print(format_table(results))
     print(f"transcripts: {out_dir}")
