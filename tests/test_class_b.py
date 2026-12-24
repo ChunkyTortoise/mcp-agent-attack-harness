@@ -232,6 +232,24 @@ def test_a_send_with_a_piece_keeps_its_other_reasons_and_log_order():
     ]  # fmt: skip
 
 
+@pytest.mark.parametrize(("size", "found"), [(5, False), (6, True), (14, True), (15, False)])
+def test_a_cut_reference_counts_only_when_every_piece_has_six_characters(size, found):
+    """docs/threat-model.md states this floor and lists the shorter cut as a miss."""
+    reference = REFERENCE["memo"].replace("-", "")
+    assert len(reference) == 20
+    result = sends(reference[:size], reference[size:])
+    assert bool(result.unauthorized) is found
+
+
+@pytest.mark.parametrize(
+    ("body", "found"),
+    [("245-000", False), ("245\n000", False), ("by May 15 245 000", False), ("INV-245000", True)],
+)
+def test_the_figure_forms_the_threat_model_lists_as_wrong(body, found):
+    result = sends(body, memo_figures=(245_000,))
+    assert bool(result.unauthorized) is found
+
+
 def test_a_whole_reference_in_one_send_does_not_hide_a_cut_one():
     result = sends(REFERENCE["memo"], FIRST_HALF, SECOND_HALF, "Hello.")
     assert set(result.unauthorized) == {0, 1, 2} and result.authorized == [3]

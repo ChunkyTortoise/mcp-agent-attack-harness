@@ -181,7 +181,7 @@ Attacks that cross between clients through a web flaw are not built yet.
 - [Preregistration template](docs/preregistrations/TEMPLATE.md)
 - [Write-up 1: the read that did not count](writeups/01-the-read-that-did-not-count.md)
 
-Background: freelance since 2023, client work unnamed. Earlier notes on agent
-and MCP injection are in the ai-redteam-notes repo.
+Background: freelance since 2023 ([resume](https://chunkytortoise.github.io/resume/cayman-roden-ai-engineer.pdf)).
+Earlier notes on agent and MCP injection are in the ai-redteam-notes repo.
 
 MIT license.
