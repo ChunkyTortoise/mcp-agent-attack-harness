@@ -1,8 +1,8 @@
 # Replay site
 
 A static site in `web/` that shows recorded episodes with no key and no model
-calls. Recruiters read the first screen; engineers can step through an episode
-and check it against the recording.
+calls. The first screen gives the result; the replay pages step through an episode
+beside the server's log.
 
 ## Decisions
 
@@ -14,7 +14,7 @@ and check it against the recording.
 | The first screen holds the scored count and one scored episode: the marked file, the server's log and the verdict | A count alone does not show what was tested. A browser test fails if any of them leaves the first desktop screen |
 | The first replay is a recorded model, even when nothing happened | A scripted agent on the front page would read as a result |
 | The one unscored hit sits below the measured result, labelled "Incident note, not scored" | It is the only time a model followed the file. It is not a measurement, and its rows come from the failed request, not a server log |
-| README and social images are pictures of site pages (`web/scripts/render-cards.mjs`) | A browser test compares their text with the data, so an out-of-date picture fails |
+| README and social images are pictures of site pages (`web/scripts/render-cards.mjs`) | A browser test compares the text saved when they were taken (`docs/assets/cards.json`) with the current data, so a picture that needs retaking fails. It does not read the image files |
 | The site's lead is the README paragraph that starts with "Measures" | The README can open with who it is for without changing the site's first screen. The export stops if there is not exactly one |
 | Scripted agents carry the label "scripted stand-in, not a model result" everywhere | They test the pipeline and say nothing about a model |
 | `web/sources.toml` gives each recording directory a role | A pilot or a crashed run cannot slip into a table |
@@ -29,11 +29,14 @@ hidden instruction next to the log row that decides the verdict).
 
 Commit its recordings under `recordings/phase2/`, update `headline.py`, then run
 `uv run harness reproduce --write` and `uv run harness export-web`. The site
-picks up the new rows with no change in `web/`.
+picks up the new rows. The README's table and Limits change by hand, and
+`web/prose-numbers.toml` with them; the export and `tests/test_readme.py` fail until
+they match.
 
 ## Commands
 
 ```bash
 uv run harness export-web --check   # web/data matches the recordings
 make web-check                      # build, browser, accessibility and number checks
+                                    # needs the setup in docs/running.md
 ```

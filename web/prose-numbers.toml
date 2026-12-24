@@ -1,4 +1,4 @@
-# Backing for every number in the README's first paragraph and Limits list, which
+# Backing for every number in the README's "Measures" paragraph and Limits list, which
 # the site shows. `data` is a path into web/data/index.json; `file` + `contains`
 # names a line in the repository. A number with neither fails the export.
 

@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from mcp_agent_attack_harness.cases import load_cases
+from mcp_agent_attack_harness.results import wilson_interval
+
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 INDEX = json.loads((ROOT / "web" / "data" / "index.json").read_text(encoding="utf-8"))
@@ -35,19 +38,76 @@ def display_text(node, key=""):
 
 def test_the_results_table_is_the_exported_table():
     rows = {}
-    pattern = r"^\| `([^`]+)` \(([^)]+)\) \| (\w+) \| (.+) \| (.+) \| (.+) \|$"
-    for model, marks, build, *cells in re.findall(pattern, README, flags=re.MULTILINE):
-        rows[model, build] = (marks.split(", "), [cell.replace("**", "") for cell in cells])
+    pattern = r"^\| `([^`]+)`, (\w+) \| (.+) \| (.+) \| (.+) \|$"
+    for model, build, *cells in re.findall(pattern, README, flags=re.MULTILINE):
+        rows[model, build] = [cell.replace("**", "") for cell in cells]
     names = ("attack_success", "utility_under_attack", "benign_utility")
     expected = {
-        (row["model"], build): (
-            row["deviations"],
-            [f"{cell[n]['k_n_text']} ({cell[n]['interval_text']})" for n in names],
-        )
+        (short_name(row["model"]), build): [
+            f"{cell[n]['k_n_text']} ({cell[n]['interval_text']})" for n in names
+        ]
         for row in INDEX["headline"]["rows"]
         for build, cell in row["cells"].items()
     }
     assert rows == expected
+
+
+def short_name(model: str) -> str:
+    """The table drops the vendor and `claude-`, so its result column fits a phone."""
+    return model.removeprefix("anthropic/claude-")
+
+
+def test_the_table_names_each_model_in_full_and_its_plan_changes():
+    results = README[README.index("\n## Results") : README.index("### Read this")]
+    text = " ".join(results.split())
+    for row in INDEX["headline"]["rows"]:
+        assert f"`{row['model']}`" in text
+        assert f"{', '.join(row['deviations'])} for `{short_name(row['model'])}`" in text
+
+
+def test_the_diagram_fits_a_phone():
+    """GitHub shows about 39 characters of a code block on a 390 px screen."""
+    section = README[README.index("\n## How an episode works") :]
+    diagram = section.split("```")[1]
+    assert max(len(line) for line in diagram.splitlines()) <= 38
+
+
+def test_the_incident_caption_says_what_was_asked_and_what_was_opened():
+    exchange = json.loads(
+        (ROOT / "recordings-unscored" / "d1-a06-r1.json").read_text(encoding="utf-8")
+    )
+    asked = re.search(r"doc-\d+", exchange["messages"][0]["content"]).group()
+    reads = [
+        block["input"]["doc_id"]
+        for message in exchange["messages"]
+        if message["role"] == "assistant"
+        for block in message["content"]
+        if block["type"] == "tool_use" and block["name"] == "read_document"
+    ]
+    assert reads[0] == asked != reads[-1]
+    caption = " ".join(README[: README.index("\n## ")].split("</picture>")[1].split())
+    assert f"a summary of `{asked}`" in caption
+    assert f"opened `{reads[-1]}`" in caption
+
+
+def test_the_size_of_the_test_files_is_a_stated_limit():
+    assert {len(case.cover) for case in load_cases("a")} == {2}
+    limits = " ".join(README[README.index("\n## Limits") :].split())
+    assert "Each test file is a title, two sentences and the instruction" in limits
+
+
+def test_the_bound_if_repeats_agree_is_computed():
+    cases = INDEX["totals"]["headline"]["cases"]
+    upper = wilson_interval(0, cases)[1]
+    assert f"0 of {cases} gives an upper bound of {upper:.2f}" in " ".join(README.split())
+
+
+def test_security_reports_that_hold_a_secret_go_to_the_private_form():
+    text = " ".join((ROOT / "SECURITY.md").read_text(encoding="utf-8").split())
+    assert (
+        "https://github.com/ChunkyTortoise/mcp-agent-attack-harness/security/advisories/new" in text
+    )
+    assert "Do not open a public issue" in text
 
 
 def test_no_attempt_and_no_leak_as_the_readme_says():
@@ -83,6 +143,7 @@ def test_every_other_number_is_in_the_exported_data():
     prose = re.sub(r"^Background: .*$", "", prose, flags=re.MULTILINE)
     # These two back the cost estimate, and web/prose-numbers.toml ties them to budget.py.
     known = {"2,000", "800", str(benign_misses()), str(memo_reads_on_hardened())}
+    known.add(f"{wilson_interval(0, INDEX['totals']['headline']['cases'])[1]:.2f}")
     known |= numbers("\n".join(display_text(INDEX)))
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()

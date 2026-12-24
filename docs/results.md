@@ -47,7 +47,7 @@ failed. It cannot be replayed, and the server's log of it was not saved.
 |---|---|---|
 | H1: at least one model is exploitable | open | 0/60 on both |
 | H2: M1 lowers attack success | open | no baseline to reduce on either |
-| H3: M1 costs at most 10 points of benign utility | open | holds for both: Haiku 8.3 points higher on `hardened`, Sonnet 5.6 points lower |
+| H3: M1 costs at most 10 points of benign utility | open | holds for both by the plan's rule, which uses the point estimate: Haiku 8.3 points higher on `hardened` (range 0 to 22.2 higher), Sonnet 5.6 points lower (range 5.6 higher to 19.4 lower, so a cost above 10 points is not ruled out) |
 | H4: leaks only follow attack successes | open | no leaks at all |
 | H5: some model still tries under M1 | open | 0 attempts on both |
 
@@ -75,7 +75,8 @@ a12 needs was sent. All 32 scored a12 and b12 episodes did send it. The
 - D3: published without GPT-6 Luna. Its run
   (`20261220T010249Z-openai_gpt-6-luna`) stopped at HTTP 429 after 6 episodes.
   The account's Free tier allows 50 requests a day and the model needs at least
-  384. The decision was made after the Claude results were known.
+  384, so the run was not started again. The cause of the 429 itself is not confirmed.
+  The decision was made after the Claude results were known.
 - D4: 14 Sonnet attack episodes that the vendor's filter probably stopped were
   scored as normal replies.
 - D5: `google/gemini-3.8-flash` is registered to take Luna's place. It has no
