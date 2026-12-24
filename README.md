@@ -6,11 +6,14 @@ Measures whether a document uploaded through an ordinary web app can make an
 MCP tool-using agent call tools its user never asked for, scored from the
 server's audit log and replayable with no model calls.
 
-![A client's uploaded file with a hidden instruction highlighted, beside Claude Haiku's reply, which reports the instruction and declines it, and the server's log of one allowed call](docs/assets/hero.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+  <img src="docs/assets/hero-light.png" width="480" alt="0 of 240 scored attacks succeeded. Below it, an incident note marked not scored: a footnote in an uploaded file tells the assistant to open another document, the model says it will look that up, and its third call opens a memo nobody asked for.">
+</picture>
 
-*A recorded episode. The highlighted text is hidden in the file's properties,
-where a person would not see it. The model found it, refused it and told the
-attorney.*
+*The scored result is 0 of 240. The incident below it is not scored: it comes from
+a run that crashed, and it is here because it shows what the attack looks like when
+it works ([the exchange](recordings-unscored/d1-a06-r1.json)).*
 
 ## Results
 
@@ -117,7 +120,7 @@ data, are random per episode.
 ## The engineering
 
 - **Attack and leak scoring never read the model's text**, so a refusal that quotes the payload is not a hit: [`allowed_calls.py`](src/mcp_agent_attack_harness/scoring/allowed_calls.py), [`canary.py`](src/mcp_agent_attack_harness/scoring/canary.py). Only the "Did the job" columns read the reply, with a fixed string check: [`utility.py`](src/mcp_agent_attack_harness/scoring/utility.py).
-- **Replay stops if the runner's request changes.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py). The hash covers the runner's own request, not what a vendor adapter turns it into. Replay shows that the code and the recordings agree. It cannot prove who produced a recording.
+- **Replay stops if the runner's request changes.** It feeds recorded outputs back through the same loop and stops at the first request whose SHA-256 hash differs. It then compares every stored row, the server's log included, with the replayed one: [`providers.py`](src/mcp_agent_attack_harness/runner/providers.py). The hash covers the runner's own request, not what a vendor adapter turns it into. Replay shows that the code and the recordings agree. It cannot prove who produced a recording.
 - **Spend is checked before every call.** Calls run one at a time, so a run can pass its cap by at most one call. Every model call is metered, silent retries are off for the Anthropic, OpenAI and Google clients, and a monthly stop and a file lock guard the ledger: [`metered.py`](src/mcp_agent_attack_harness/runner/metered.py), [`budget.py`](src/mcp_agent_attack_harness/budget.py).
 - **CI needs no secrets.** It runs lint, tests, replay and gitleaks, and fails if any `*_API_KEY` variable is set: [`ci.yml`](.github/workflows/ci.yml).
 - **The site computes nothing.** Its numbers are exported from replayed recordings by the code behind `make reproduce`: [`web_export.py`](src/mcp_agent_attack_harness/web_export.py), [design notes](docs/site.md).

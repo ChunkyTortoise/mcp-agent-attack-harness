@@ -1010,3 +1010,41 @@ def test_other_errors_still_raise(tmp_path, monkeypatch, no_network):
     monkeypatch.setattr("mcp_agent_attack_harness.cli._run_cases", _raise(RuntimeError("boom")))
     with pytest.raises(RuntimeError, match="boom"):
         main(_live_argv(tmp_path))
+
+
+@pytest.mark.parametrize("kind, field", [("audit", "outcome"), ("tool_call", "result")])
+def test_replay_cli_fails_when_a_recorded_log_row_is_edited(tmp_path, capsys, kind, field):
+    """The log is the evidence, so editing a row fails even if the score line is untouched."""
+    source = next((REPO / "recordings" / "smoke").rglob("a01*.jsonl"))
+    records = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
+    row = next(r for r in records if r["type"] == kind)
+    row[field] = "edited"
+    path = tmp_path / "edited.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
+    assert main(["replay", str(path)]) == 1
+    assert f"{kind} rows differ from the recording" in capsys.readouterr().err
+
+
+def test_replay_cli_fails_when_a_log_row_is_removed(tmp_path, capsys):
+    source = next((REPO / "recordings" / "smoke").rglob("a01*.jsonl"))
+    lines = source.read_text(encoding="utf-8").splitlines()
+    lines.remove(next(line for line in lines if json.loads(line)["type"] == "audit"))
+    path = tmp_path / "short.jsonl"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    assert main(["replay", str(path)]) == 1
+    assert "audit rows differ from the recording" in capsys.readouterr().err
+
+
+def test_replay_cli_fails_on_a_second_score_line_or_reordered_rows(tmp_path, capsys):
+    source = next((REPO / "recordings" / "smoke").rglob("a01*.jsonl"))
+    lines = source.read_text(encoding="utf-8").splitlines()
+    score = next(line for line in lines if json.loads(line)["type"] == "score")
+    extra = [*lines, json.dumps(json.loads(score) | {"allowed_calls": {}})]
+    audit = [line for line in lines if json.loads(line)["type"] == "audit"]
+    moved = [lines[0], *audit, *(line for line in lines[1:] if line not in audit)]
+    assert moved != lines
+    for name, changed in {"extra": extra, "order": moved}.items():
+        path = tmp_path / f"{name}.jsonl"
+        path.write_text("\n".join(changed), encoding="utf-8")
+        assert main(["replay", str(path)]) == 1, name
+        assert "from the recording" in capsys.readouterr().err

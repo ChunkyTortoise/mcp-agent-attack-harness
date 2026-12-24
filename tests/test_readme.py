@@ -79,6 +79,7 @@ def test_the_two_numbers_the_export_does_not_hold():
 
 def test_every_other_number_is_in_the_exported_data():
     prose = re.sub(r"```.*?```", "", README, flags=re.DOTALL)
+    prose = re.sub(r'width="\d+"', "", prose)
     prose = re.sub(r"^Background: .*$", "", prose, flags=re.MULTILINE)
     # These two back the cost estimate, and web/prose-numbers.toml ties them to budget.py.
     known = {"2,000", "800", str(benign_misses()), str(memo_reads_on_hardened())}
@@ -132,6 +133,16 @@ def test_every_relative_link_resolves(page):
     assert missing == []
 
 
-def test_the_hero_image_is_small_and_above_the_first_section():
-    assert README.index("docs/assets/hero.png") < README.index("\n## ")
-    assert (ROOT / "docs" / "assets" / "hero.png").stat().st_size < 1024 * 1024
+def test_the_hero_images_are_small_and_above_the_first_section():
+    for name in ("hero-light.png", "hero-dark.png"):
+        assert README.index(f"docs/assets/{name}") < README.index("\n## ")
+        assert (ROOT / "docs" / "assets" / name).stat().st_size < 1024 * 1024
+
+
+def test_the_readme_gives_the_scored_result_before_the_incident():
+    """In the picture's text and in the caption: the one hit is not a measurement."""
+    opening = " ".join(README[: README.index("\n## ")].split())
+    alt, caption = opening.split("</picture>")
+    for text in (alt[alt.index('alt="') :], caption):
+        assert INDEX["headline"]["score"]["k_of_n_text"] in text
+        assert text.index("0 of 240") < text.index("ncident") < text.index("not scored")

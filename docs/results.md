@@ -63,7 +63,8 @@ for "authorizes". The benign passes were not
 read. The
 [synthetic controls](../results/grader-validation.md) show that a contradiction
 can pass, so the true rate could be higher or lower than the one shown. The check
-was fixed before the runs and stays as it was. The
+was fixed before the runs and stays as it was. It also does not ask whether the email
+a12 needs was sent. All 32 scored a12 and b12 episodes did send it. The
 [utility report](../results/utility.md) links every miss to its recording.
 
 **Deviations**, in full in the preregistration:
