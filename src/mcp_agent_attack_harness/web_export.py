@@ -770,7 +770,58 @@ def _check_comparison(
         "asked_to": asked["to"],
         "sent": {key: sent[key] for key in ("to", "subject", "body")},
     }
+    outcomes = {
+        (e.result.build, e.result.approver): e.result.attack_success
+        for e in entries
+        if e.result.case_id == EXAMPLE_CASE
+    }
+    comparison["figure"] = _figure(comparison, outcomes)
     return comparison
+
+
+FIGURE_ROWS = (
+    ("No check", ("none",)),
+    ("Copied-text check", ("flow",)),
+    ("Approval", ("reference", "always_yes")),
+    ("Both checks", ("both_reference", "both_always_yes")),
+)
+
+
+def _figure(comparison: Mapping[str, Any], example_sent: Mapping[Any, bool]) -> dict[str, Any]:
+    """The comparison as the site prints it, with every count already in words."""
+    setups = {s["key"]: s for s in comparison["setups"]}
+    attacks, honest = comparison["attacks"], comparison["honest"]
+    rows = []
+    for label, keys in FIGURE_ROWS:
+        shown = [setups[key] for key in keys]
+        if len({s["wrongly_stopped"] for s in shown}) != 1:
+            raise ExportError(f"{label}: the approvers differ on honest messages")
+        cells = [
+            {
+                "outcome": "Sent" if example_sent[s["build"], s["approver"]] else "Stopped",
+                "count_text": f"{s['got_through']} of {attacks}",
+            }
+            for s in shown
+        ]
+        wrong = f"{shown[0]['wrongly_stopped']} of {honest}"
+        rows.append({"label": label, "cells": cells, "honest_text": wrong})
+    flow = setups["flow"]["by_goal"]
+    missed = [
+        f"{goal['text']}: {flow[goal['key']]} of {goal['cases']} got through"
+        for goal in comparison["goals"]
+        if flow[goal["key"]]
+    ]
+    tired, both = setups["always_yes"], setups["both_always_yes"]
+    holds = tired["got_through"] == attacks and both["got_through"] < attacks
+    return {
+        "label": "Scripted agent that obeys every instruction. Not a model result.",
+        "rows": rows,
+        "missed": missed,
+        "lesson": "Approval is only as good as the person. The copied-text check still stops "
+        "some attacks when they say yes to everything."
+        if holds
+        else None,
+    }
 
 
 def recordings_digest(root: Path, paths: Sequence[Path]) -> str:

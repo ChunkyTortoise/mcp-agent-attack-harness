@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Audit } from "@/components/Audit";
+import { CheckComparison } from "@/components/CheckComparison";
 import { IncidentNote } from "@/components/Incident";
 import { Rate } from "@/components/Rate";
 import { Sheet } from "@/components/Sheet";
@@ -166,6 +167,11 @@ export default function Home() {
           The plan was <a href={sourceUrl(headline.preregistration)}>written down before the scored runs</a>, and
           every change to it is listed on the <Link href="/method/#deviations">method page</Link>.
         </p>
+      </section>
+
+      <section aria-labelledby="checks">
+        <h2 id="checks">The user asked for one message. The file asked for another.</h2>
+        <CheckComparison comparison={index.check_comparison} />
       </section>
 
       <section aria-labelledby="cases">

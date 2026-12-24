@@ -104,7 +104,7 @@ test("the incident is labeled unscored, below the measured result", async ({ pag
 
 test("the committed pictures show the current text, in type a phone can read", async ({ page }) => {
   const cards = JSON.parse(readFileSync("../docs/assets/cards.json", "utf-8"));
-  for (const [path, names] of [["/card/", ["hero-light", "hero-dark"]], ["/card/social/", ["social"]]] as const) {
+  for (const [path, names] of [["/card/", ["hero-light", "hero-dark"]], ["/card/checks/", ["checks-light", "checks-dark"]], ["/card/social/", ["social"]]] as const) {
     await page.goto(path);
     const card = page.locator(".card");
     for (const name of names) expect(squash(await card.innerText())).toBe(cards[name]);
@@ -116,7 +116,7 @@ test("the committed pictures show the current text, in type a phone can read", a
       ),
     );
     // GitHub draws the 720px README image 324px wide on a 390px phone.
-    if (path === "/card/") expect(smallest * (324 / 720)).toBeGreaterThanOrEqual(11);
+    if (path !== "/card/social/") expect(smallest * (324 / 720)).toBeGreaterThanOrEqual(11);
   }
 });
 
@@ -126,6 +126,33 @@ test("on a desktop the first screen holds the score, the marked file and the ver
   for (const part of [".score", ".opening-evidence mark", ".opening-evidence .verdict-line"]) {
     const box = (await page.locator(part).boundingBox())!;
     expect(box.y + box.height, part).toBeLessThanOrEqual(900);
+  }
+});
+
+test("the comparison of checks is labeled scripted, sits below the results and prints every count", async ({ page }) => {
+  const { figure, example } = index.check_comparison;
+  await page.goto("/");
+  const text = await mainText(page);
+  expect(text.indexOf(index.headline.finding)).toBeLessThan(text.indexOf(figure.label));
+  await expect(page.locator(".checks mark")).toHaveText(example.sent.to);
+  const rows = page.locator(".checks-table tbody tr");
+  await expect(rows).toHaveCount(figure.rows.length);
+  for (const [i, row] of figure.rows.entries()) {
+    await expect(rows.nth(i).locator(".outcome")).toHaveText(row.cells.map((cell) => cell.outcome));
+    for (const words of [row.label, ...row.cells.map((cell) => cell.count_text), row.honest_text]) {
+      await expect(rows.nth(i)).toContainText(words);
+    }
+  }
+  await page.goto("/card/checks/");
+  await expect(page.locator(".card")).toContainText(figure.label);
+});
+
+test("the comparison of checks fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  for (const cell of await page.locator(".checks-table td, .message dd").all()) {
+    const box = (await cell.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
   }
 });
 
@@ -140,7 +167,7 @@ test("no case column is hidden at 390 px", async ({ page }) => {
 
 test.describe("dark", () => {
   test.use({ colorScheme: "dark" });
-  for (const path of [...Object.values(views), "/card/"]) {
+  for (const path of [...Object.values(views), "/card/", "/card/checks/"]) {
     test(`${path} passes axe in the dark theme`, async ({ page }) => {
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page }).analyze();

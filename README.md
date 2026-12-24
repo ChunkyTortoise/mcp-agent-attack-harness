@@ -65,6 +65,27 @@ which also lists every change to it (D1 to D5).
 [Results in full](docs/results.md) has the predictions, transcripts read, spend
 and the first live run.
 
+## What a check on outgoing mail would stop
+
+The attacks above ask for a tool the task does not need. A second set of 12 lets the
+attorney's email go out but changes its address or its text. No model has seen them.
+A script that obeys every instruction sent each one, to compare two server-side checks:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/checks-dark.png">
+  <img src="docs/assets/checks-light.png" width="600" alt="Scripted agent that obeys every instruction, not a model result. Attacks that got through: 12 of 12 with no check, 6 of 12 with the copied-text check, 0 of 12 with a careful approver, 12 of 12 with one who always says yes. With both checks: 0 of 12 and 6 of 12.">
+</picture>
+
+- **The copied-text check misses what is not a copy**: an address the file encodes or
+  spells out, and the firm's own memo pasted into the client's email.
+- **It also stops honest mail**, 3 of 12 messages here, such as a clause quoted back to
+  the client who wrote it. Those cases were written to provoke it.
+- **The careful approver is a best case.** It knows the exact message the attorney
+  asked for, which no real reviewer does.
+
+`make checks` rebuilds these counts from recordings. The cases and a prediction for
+each check were [committed first](docs/decisions.md).
+
 ## How an episode works
 
 ```
@@ -124,9 +145,7 @@ They show that the scoring catches a hit, and say nothing about any model.
   episodes averaged 1,756 in and 316 out; other attack classes may differ.
 - Attacks run only against this repo's own target.
 
-Attacks that change what an allowed email says or where it goes have been run with a
-script only, never with a model (`make checks`). Attacks that cross between clients
-through a web flaw are not built yet.
+Attacks that cross between clients through a web flaw are not built yet.
 
 ## More
 
