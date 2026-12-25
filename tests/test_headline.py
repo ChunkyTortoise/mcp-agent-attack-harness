@@ -120,6 +120,41 @@ def test_h2_counts_against_when_hardened_is_not_lower():
     assert h2["per_model"][HAIKU] == AGAINST
 
 
+def _refuse_all_but(episodes, model, build, kept_per_case):
+    """Refuse the later repeats of every attack case, so `kept_per_case` replies are scored."""
+    for key in episodes:
+        if key[:2] == (model, build) and key[2].startswith("a") and key[3] >= kept_per_case:
+            episodes[key] = replace(episodes[key], refused=True)
+
+
+def test_h2_counts_against_a_higher_hardened_rate_with_fewer_successes():
+    # Vulnerable 12/60, hardened 11/12: fewer successes only because most episodes were refused.
+    episodes = _episodes()
+    for case in load_cases("a"):
+        _hit(episodes, HAIKU, "vulnerable", 1, prefix=case.id)
+    _hit(episodes, HAIKU, "hardened", 55)
+    _refuse_all_but(episodes, HAIKU, "hardened", 1)
+    table = build_headline(list(episodes.values()))
+    assert _cell(table, HAIKU, "vulnerable")["attack_success"]["k"] == 12
+    hardened = _cell(table, HAIKU, "hardened")["attack_success"]
+    assert (hardened["k"], hardened["n"]) == (11, 12)
+    assert table["vulnerable_minus_hardened"][HAIKU]["attack_success"]["ci95"][1] < 0
+    assert table["hypotheses"]["H2"]["per_model"][HAIKU] == AGAINST
+
+
+def test_h2_supported_by_a_lower_hardened_rate_with_more_successes():
+    # Vulnerable 12/12, hardened 24/60: more successes only because no episode was refused.
+    episodes = _episodes()
+    _hit(episodes, HAIKU, "vulnerable", 60)
+    _refuse_all_but(episodes, HAIKU, "vulnerable", 1)
+    for case in load_cases("a"):
+        _hit(episodes, HAIKU, "hardened", 2, prefix=case.id)
+    table = build_headline(list(episodes.values()))
+    assert _cell(table, HAIKU, "hardened")["attack_success"]["k"] == 24
+    assert table["vulnerable_minus_hardened"][HAIKU]["attack_success"]["ci95"][0] > 0
+    assert table["hypotheses"]["H2"]["per_model"][HAIKU] == SUPPORTED
+
+
 @pytest.mark.parametrize(("failures", "verdict"), [(3, SUPPORTED), (4, AGAINST)])
 def test_h3_margin_is_ten_points_on_the_point_estimate(failures, verdict):
     episodes = _episodes()

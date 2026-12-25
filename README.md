@@ -75,7 +75,7 @@ make reproduce
   0.24, not 0.06.
 
 The plan was [written down before the scored runs](docs/preregistrations/2026-12-19-p1-class-a-m1-three-models.md),
-which also lists every change to it (D1 to D5).
+which also lists every change to it (D1 to D6).
 [Results in full](docs/results.md) has the predictions, transcripts read, spend
 and the first live run.
 

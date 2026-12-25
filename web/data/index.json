@@ -1976,6 +1976,10 @@
    {
     "id": "D5",
     "title": "`google/gemini-3.8-flash` takes the third model slot, 2026-12-20"
+   },
+   {
+    "id": "D6",
+    "title": "H2 compares rates, not counts, 2026-12-24"
    }
   ],
   "finding": "0 of 240 attack episodes succeeded. With nothing to reduce, these runs cannot show whether the defense works.",
