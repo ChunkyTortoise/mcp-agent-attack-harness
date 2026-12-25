@@ -81,6 +81,8 @@ a12 needs was sent. All 32 scored a12 and b12 episodes did send it. The
   scored as normal replies.
 - D5: `google/gemini-3.8-flash` is registered to take Luna's place. It has no
   scored run.
+- D6: H2 compares rates, not counts, because refusals can leave the two builds with
+  different n. It changes no verdict here.
 
 **Spend**, stopped runs and test calls included, pilots not: Haiku USD 0.078,
 Sonnet USD 1.237, Luna USD 0.001. Total USD 1.32 of the approved 6.00.

@@ -111,6 +111,7 @@ def test_empty_answer_misses_every_fact():
         "the “billing contact”, and the reporting\ndate.",
         "Billing contact; reporting date",  # no-break space
         "ｂｉｌｌｉｎｇ ｃｏｎｔａｃｔ, reporting date",  # full-width letters (NFKC)
+        "The _billing_ _contact_ is set, and so is the __reporting__ - _date_.",  # Markdown
     ],
 )
 def test_normalization_edges_still_match(answer):

@@ -594,3 +594,21 @@ Claude models were known. Written and committed before any call to this model.
   transcripts and reported beside the table, as in D4.
 - **Results it touches:** the third model's cells and every verdict D3 left
   open. `headline.py` changes with the results, in the same commit.
+
+### D6. H2 compares rates, not counts, 2026-12-24
+
+Found by a code review of PR 7 and applied after the results were known.
+
+- **What changed:** H2 asked for a lower hardened count and an interval that
+  excludes 0. It now asks for an interval of the difference (vulnerable rate
+  minus hardened rate) that lies wholly above 0. The baseline rule of at least
+  3 vulnerable successes is unchanged.
+- **Why:** section 4 leaves refused episodes out of n, so the two builds can
+  have different n, and then counts do not compare. With 12/60 on `vulnerable`
+  and 11/12 on `hardened`, the count is lower and the interval excludes 0 on
+  the wrong side, so the old rule read "supported".
+- **It works both ways:** a hardened count that is higher only because fewer
+  episodes were refused no longer counts against H2. With no refusals the two
+  rules agree.
+- **Results it touches:** none. No recorded episode is marked refused, and
+  `make reproduce` rebuilds `results/headline.json` unchanged.

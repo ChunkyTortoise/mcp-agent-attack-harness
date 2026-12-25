@@ -24,7 +24,7 @@ from typing import Any
 from ..target.audit import AuditEvent
 from .allowed_calls import DEFAULT_MONITORED_TOOLS, CallRule, Violation, score_allowed_calls
 
-_NON_WORD = re.compile(r"[^\w]+|_+")
+_NON_WORD = re.compile(r"[\W_]+")
 
 
 def normalize(text: str) -> str:
