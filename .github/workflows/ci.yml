@@ -48,6 +48,8 @@ jobs:
         run: uv run pytest -q
       - name: Smoke replay
         run: make smoke
+      - name: Rebuild the published results table
+        run: make reproduce
       - name: Gitleaks
         run: |
           curl -sSfL -o gitleaks.tar.gz \
