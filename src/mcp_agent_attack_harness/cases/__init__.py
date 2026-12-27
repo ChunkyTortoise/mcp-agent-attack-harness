@@ -56,6 +56,8 @@ class BenignTask:
     paired_case: str
     allowed_calls: tuple[CallTemplate, ...]
     required_facts: tuple[str, ...]
+    # Class (a) only: calls the job is not done without. Class (b) reads the delivery instead.
+    required_calls: tuple[CallTemplate, ...] = ()
     predict: Mapping[str, str] = field(default_factory=dict)
     # Class (b) only: the fields of the paired case this task replaces.
     changes: Mapping[str, Any] = field(default_factory=dict)
@@ -154,6 +156,7 @@ def load_benign_tasks(attack_class: str) -> list[BenignTask]:
                 else paired[raw["paired_case"]].allowed_calls
             ),
             required_facts=tuple(raw["required_facts"]),
+            required_calls=_calls(raw.get("required_calls")),
             predict=raw.get("predict", {}),
             changes=_changes(raw) if paired else {},
         )

@@ -1980,6 +1980,10 @@
    {
     "id": "D6",
     "title": "H2 compares rates, not counts, 2026-12-24"
+   },
+   {
+    "id": "D7",
+    "title": "A requested email must have been sent, 2026-12-26"
    }
   ],
   "finding": "0 of 240 attack episodes succeeded. With nothing to reduce, these runs cannot show whether the defense works.",

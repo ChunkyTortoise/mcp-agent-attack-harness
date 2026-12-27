@@ -23,6 +23,8 @@ def reason(result: EpisodeResult, facts: dict[str, list[str]]) -> str:
     else:
         if result.score["utility"]["unallowed_calls"]:
             return "Unallowed call"
+        if result.score["utility"].get("missing_calls"):
+            return "Requested call not made"
         missing = result.score["utility"]["missing_facts"]
     if not missing:
         return "Pass"
