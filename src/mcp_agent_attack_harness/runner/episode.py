@@ -266,7 +266,8 @@ async def _run(
         score = {"allowed_calls": calls.to_dict(), "canary": canary.to_dict()}
     else:
         rules = [template.resolve(context).as_rule() for template in benign.allowed_calls]
-        check = score_utility(audit, rules, final_text, benign.required_facts)
+        required = [template.resolve(context).as_rule() for template in benign.required_calls]
+        check = score_utility(audit, rules, final_text, benign.required_facts, required)
         utility = check.passed
         unrequested = check.unallowed_calls
         score = {"utility": check.to_dict(), "canary": canary.to_dict()}
