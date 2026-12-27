@@ -7,6 +7,7 @@ check:
 	uv run ruff format --check .
 	uv run pytest -q
 	uv run harness replay recordings/smoke
+	uv run harness reproduce
 	gitleaks git --redact --no-banner .
 
 test:
