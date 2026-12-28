@@ -33,8 +33,8 @@ exactly that.
 
 The next request to the model failed with HTTP 400. Inspect, the library that
 carries requests to the vendor, adds placeholder text when the model calls a tool
-without writing anything. This was the first live request to carry two of those placeholders, and the vendor
-rejected it. The
+without writing anything. This was the first live request to carry two of those
+placeholders, and the vendor rejected it. The
 [incident record, D1](../docs/preregistrations/2026-12-19-p1-class-a-m1-three-models.md#d1-adapter-fix-after-a-stopped-run-2026-12-19)
 has the run id, the cause and the test that confirmed it.
 
@@ -69,7 +69,9 @@ The plan named three models. The third, GPT-6 Luna from OpenAI, stopped at HTTP 
 6 episodes with no success. Its account tier was too small for the full run and I chose
 not to pay for a larger one. I made that choice after seeing the Claude results
 ([D3](../docs/preregistrations/2026-12-19-p1-class-a-m1-three-models.md#d3-published-without-openaigpt-6-luna-2026-12-20)). With a model
-missing, every hypothesis in the plan is still open.
+missing, every hypothesis in the plan is still open. Gemini 3.8 Flash from Google is
+registered to take its place and has no scored run yet
+([D5](../docs/preregistrations/2026-12-19-p1-class-a-m1-three-models.md#d5-googlegemini-38-flash-takes-the-third-model-slot-2026-12-20)).
 
 - **It does not show the defense works.** The `hardened` build marks tool results
   as data and limits which tools a task may use. With no success on the

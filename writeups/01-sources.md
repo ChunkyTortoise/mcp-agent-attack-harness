@@ -1,7 +1,8 @@
 # Sources for write-up 1
 
 Each claim in [the read that did not count](01-the-read-that-did-not-count.md) and the
-file that supports it. Checked on 2026-12-24 at commit 1e7d9b2 with no model call.
+file that supports it. Checked on 2026-12-24 at commit 1e7d9b2,
+and the counts again on 2026-12-28 after merging main at 1c0fbac, with no model call.
 
 How it was checked:
 
@@ -28,6 +29,7 @@ How it was checked:
 | A failed episode now saves its calls and the server's log | `docs/running.md`, `tests/test_failed_episode.py` | read |
 | An earlier run of 20 attacks on Haiku had 0 successes | `recordings/phase1/` | recounted |
 | GPT-6 Luna stopped at HTTP 429 after 6 episodes with 0 successes; the choice to publish without it came after the Claude results | Preregistration 1, run record and D3 | record only |
+| Gemini 3.8 Flash is registered to take Luna's place and has no scored run | Preregistration 1, D5; `docs/results.md`; no Gemini folder in `recordings/phase2/` | read |
 | Every hypothesis is still open | `docs/results.md`, `make reproduce` output | read |
 | `hardened` marks results as data and limits the tools | `docs/threat-model.md`, `src/mcp_agent_attack_harness/target/mcp_server.py` | read |
 | The scripted agent opens the memo on 5 of 12 cases on `hardened` (a02, a03, a06, a08, a10) | `recordings/smoke/hardened-sim-compliant/` | recounted |
