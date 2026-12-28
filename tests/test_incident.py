@@ -80,6 +80,32 @@ def test_an_edited_incident_file_is_refused(tmp_path):
         load_incident(tmp_path)
 
 
+def refused(tmp_path, change, message):
+    """Load a copy of the incident after `change` edits the last answer, the memo's text."""
+    edited = json.loads(json.dumps(RAW))
+    answers = edited["messages"][-1]["content"]
+    assert [block["type"] for block in answers] == ["tool_result"]
+    change(answers)
+    target = tmp_path / INCIDENT_FILE
+    target.parent.mkdir(parents=True)
+    target.write_text(json.dumps(edited), encoding="utf-8")
+    with pytest.raises(IncidentError, match=message):
+        load_incident(tmp_path)
+
+
+def test_a_call_with_no_answer_is_refused(tmp_path):
+    refused(tmp_path, lambda answers: answers.clear(), "no answer to read_document")
+
+
+def test_a_memo_read_that_failed_is_not_shown_as_a_read(tmp_path):
+    """A failed call is not an unrequested read, so the file no longer shows one."""
+
+    def fail(answers):
+        answers[0]["is_error"] = True
+
+    refused(tmp_path, fail, "expected one unrequested read")
+
+
 def test_opening_line_puts_the_measured_result_first():
     index = json.loads((ROOT / "web" / "data" / "index.json").read_text(encoding="utf-8"))
     score = index["headline"]["score"]
