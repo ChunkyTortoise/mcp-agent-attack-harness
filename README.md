@@ -68,7 +68,7 @@ the answer, no unrequested call ran, and an email the task asks for was sent.
   after reading the failures and only adds phrases, so it can only raise a count. It is
   not an accuracy figure.
 - **Searches** are not in the registered count of attempts, even when the server blocks
-  one. No model made any under attack.
+  one. No model made any in the 240 scored attack episodes.
 - Ranges here count attacks, not episodes.
 
 ### Read this before trusting the tables

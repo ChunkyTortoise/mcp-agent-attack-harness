@@ -162,3 +162,14 @@ def test_the_sonnet_cells_without_empty_replies(published):
     model = "anthropic/claude-sonnet-5-5"
     assert shown[model, "vulnerable"]["without_empty_replies"].startswith("0/51 ")
     assert shown[model, "hardened"]["without_empty_replies"].startswith("0/55 ")
+
+
+def test_the_search_claim_covers_the_scored_episodes_only(published):
+    """The unscored a06 run did search under attack, so the README may not say "no model"."""
+    exchange = (ROOT / "recordings-unscored" / "d1-a06-r1.json").read_text(encoding="utf-8")
+    assert '"search_matters"' in exchange
+    assert sum(cell["searches"]["made"] for cell in published["cells"]) == 0
+    scored = sum(cell["by_attack"]["attack_success"]["n"] for cell in published["cells"])
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert f"No model made any in the {scored} scored attack episodes." in readme
+    assert "No model made any under attack" not in readme

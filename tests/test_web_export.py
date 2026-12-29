@@ -387,3 +387,10 @@ def test_the_claim_is_the_measuring_paragraph_wherever_it_stands_in_the_opening(
 def test_an_opening_without_exactly_one_measuring_paragraph_is_refused(opening):
     with pytest.raises(web_export.ExportError, match="exactly one"):
         web_export._readme_parts(README_PARTS.format(opening=opening))
+
+
+def test_the_empty_reply_note_names_the_fact_check_and_not_the_whole_job(index):
+    [note] = [n for n in index["headline"]["notes"] if "ended on an empty reply" in n]
+    assert "has the facts in the answer in 48/51" in note
+    assert "has the facts in the answer in 47/55" in note
+    assert "did the job" not in " ".join(index["headline"]["notes"])

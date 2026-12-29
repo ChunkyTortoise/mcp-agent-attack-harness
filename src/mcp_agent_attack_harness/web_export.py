@@ -594,7 +594,7 @@ def _empty_reply_note(model: str, results: Sequence[EpisodeResult], filtered: bo
         success = _proportion(sum(r.attack_success for r in side), len(side))
         note += (
             f" Without them, {build} has attack success {success['k_n_text']} "
-            f"({success['interval_text']}) and did the job in "
+            f"({success['interval_text']}) and has the facts in the answer in "
             f"{sum(map(did_the_job, side))}/{len(side)}."
         )
     return note

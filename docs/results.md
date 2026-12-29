@@ -67,7 +67,8 @@ Sonnet attack episodes (9 `vulnerable`, 5 `hardened`, including all 10 of case
 a10) end on an empty reply, and the run log shows Anthropic's safety classifier
 declining requests in both attack runs. The adapter counted them as normal
 replies. Without them the cells read 0/51 and 0/55 for attack success (both 0.00
-to 0.07), and 48/51 and 47/55 for utility under attack.
+to 0.07 counting episodes, 0.00 to 0.26 counting attacks as above), and 48/51 and
+47/55 for utility under attack.
 
 **One stopped run matters here.** The first Haiku run
 (`20261220T001508Z-anthropic_claude-haiku-5-5`, `vulnerable`) crashed on an

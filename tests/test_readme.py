@@ -249,3 +249,11 @@ def test_no_scored_episode_had_a_call_that_the_server_log_misses():
         assert rows.count("tool_call") == rows.count("audit"), path.name
     page = " ".join((ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8").split())
     assert f"None of the {len(files)} scored episodes had one" in page
+
+
+def test_the_site_uses_the_readme_names_for_the_job_columns():
+    header = next(line for line in README.splitlines() if line.startswith("| Model, build |"))
+    page = (ROOT / "web" / "app" / "page.tsx").read_text(encoding="utf-8")
+    labels = dict(re.findall(r'\["(\w+)", "([^"]+)"\]', page))
+    for name in ("utility_under_attack", "benign_utility"):
+        assert f"| {labels[name]} |" in header
