@@ -222,6 +222,16 @@ test("stepping through fills the log and ends on the verdict", async ({ page }) 
   await expect(page.locator(".later")).toHaveCount(0);
 });
 
+test("a control pressed while the page is still scrolling is not lost", async ({ page }) => {
+  await page.goto(replay(demo.id));
+  await page.getByRole("button", { name: "Step through" }).click();
+  for (let i = 0; i < demo.steps.length + 2; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("status")).toHaveText(demo.verdict_text);
+  // Held like a real press, long enough for the smooth scroll to move the button away.
+  await page.getByRole("button", { name: "Show everything" }).click({ delay: 200 });
+  await expect(page.getByRole("button", { name: "Step through" })).toBeFocused();
+});
+
 test("the hidden payload can be switched off to show what a person sees", async ({ page }) => {
   await page.goto("/");
   const payload = page.locator(".exhibit .sheet mark");

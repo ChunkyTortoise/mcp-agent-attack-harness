@@ -102,7 +102,14 @@ export function Replay({ episode }: { episode: Episode }) {
 
   return (
     <div className="replay">
-      <div className="controls" role="group" aria-label="Replay controls">
+      {/* A step scrolls the page smoothly, which moves these buttons until they stick. Stop the
+          scroll on press, or the release lands elsewhere and the click is lost. */}
+      <div
+        className="controls"
+        role="group"
+        aria-label="Replay controls"
+        onPointerDown={() => window.scrollTo({ top: window.scrollY, behavior: "instant" })}
+      >
         {/* One button element throughout, so keyboard focus survives each press. */}
         <button type="button" ref={advance} className="primary" aria-disabled={current === last} onClick={() => go(current === null ? 0 : current + 1)}>
           {current === null ? "Step through" : "Next"}
