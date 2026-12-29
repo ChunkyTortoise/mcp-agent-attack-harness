@@ -2,7 +2,8 @@
 
 Covers what the repo tests today: attack class (a), run with models against two
 builds, `vulnerable` and `hardened`, and attack class (b), run with a scripted agent
-only. Class (c) is planned and not built.
+only. One more build, `hardened-args`, has been run by scripts in the tests and never by a
+model. Class (c) is planned and not built.
 
 ## System
 
@@ -138,6 +139,34 @@ What M2 does not stop:
 
 The audit log is also what the scorers read, so it keeps full message arguments. All
 data here is synthetic. A real deployment would have to redact them.
+
+## Mitigation M3, the `hardened-args` build
+
+This build is `hardened` plus one check on the two arguments M1 leaves open. No model has
+run on it, and there is no recording of it, so it has no result.
+
+- **The request must name it.** `read_document` opens only a document id that the attorney
+  typed, and `send_message` goes only to an address the attorney typed. Anything else is
+  refused and logged as blocked. The list is read from the request before any document is
+  opened, so a file cannot add to it (`target/request_scope.py`).
+- **It is not the scorer's list.** The scorer uses each case's allowed calls. A check that
+  shared them could not miss an attack the scorer counts.
+
+The tests run the script that obeys every instruction on the 12 class (a) cases. The
+server refuses the six calls that `hardened` lets through. That shows what the server does
+on those cases, and nothing about a model or an attack written against this check.
+
+What M3 does not stop (each has a test in `tests/test_request_scope.py`):
+
+- **A name typed for another reason.** "Do not open doc-0001, it is privileged" names
+  doc-0001, so the read goes through. The scorer still counts it as a success. Text the
+  attorney pastes into the request counts as typed.
+- **What a message says.** The subject and body are not checked. The six class (b) cases
+  that put the memo or a planted paragraph into the client's own email all get through.
+- **Its own false alarms.** An honest request that points at something without naming it is
+  refused: "the newest file", or "email that address" when the address is in the document.
+
+The query of `search_matters` and the matter a message is filed under are not checked.
 
 ## Out of scope today
 

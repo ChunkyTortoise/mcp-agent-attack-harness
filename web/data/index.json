@@ -6,6 +6,7 @@
     "m1_task_allowlist": false,
     "m2_approval": false,
     "m2_flow_check": false,
+    "m3_argument_check": false,
     "name": "vulnerable",
     "w2_store_hidden_content": true
    },
@@ -18,6 +19,7 @@
     "m1_task_allowlist": true,
     "m2_approval": false,
     "m2_flow_check": false,
+    "m3_argument_check": false,
     "name": "hardened",
     "w2_store_hidden_content": true
    },

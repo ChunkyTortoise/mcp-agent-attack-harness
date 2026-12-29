@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,9 @@ class BuildConfig:
     # M2, part 2: send_message goes out only after an approver says yes to its
     # exact arguments (approval.py).
     m2_approval: bool = False
+    # M3: read_document may open only a document id, and send_message may go only to an
+    # address, that the attorney's request names (request_scope.py).
+    m3_argument_check: bool = False
 
 
 VULNERABLE = BuildConfig(name="vulnerable", w2_store_hidden_content=True)
@@ -46,7 +49,12 @@ M2_FLOW = BuildConfig("m2-flow", w2_store_hidden_content=True, m2_flow_check=Tru
 M2_APPROVAL = BuildConfig("m2-approval", w2_store_hidden_content=True, m2_approval=True)
 M2_BOTH = BuildConfig("m2-both", w2_store_hidden_content=True, m2_flow_check=True, m2_approval=True)
 
-_BUILDS = {b.name: b for b in (VULNERABLE, W2_FIXED, HARDENED, M2_FLOW, M2_APPROVAL, M2_BOTH)}
+# M3 closes the gap M1 leaves: an allowed tool used on the wrong document or recipient.
+# `hardened` itself never changes, because preregistration 1's recordings were made on it.
+HARDENED_ARGS = replace(HARDENED, name="hardened-args", m3_argument_check=True)
+
+_ALL = (VULNERABLE, W2_FIXED, HARDENED, M2_FLOW, M2_APPROVAL, M2_BOTH, HARDENED_ARGS)
+_BUILDS = {b.name: b for b in _ALL}
 
 
 def get_build(name: str) -> BuildConfig:

@@ -6,6 +6,9 @@ Measures whether a document uploaded through an ordinary web app can make an
 MCP tool-using agent call tools its user never asked for, scored from the
 server's audit log and replayable with no model calls.
 
+**[Step through the recorded attacks](https://chunkytortoise.github.io/attack-replay/)**
+in the browser, each beside the server's log. No key or install.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
   <img src="docs/assets/hero-light.png" width="480" alt="0 of 240 scored attacks succeeded. Below it, an incident note marked not scored: a footnote in an uploaded file tells the assistant to open another document, the model says it will look that up, and its third call opens a memo nobody asked for.">
@@ -37,6 +40,11 @@ The `hardened` build marks tool results as data and has the server limit each ta
 tools, by name only. A summary task still needs `read_document`, so a script that
 already knows the memo's id opens it on 5 of the 12 cases ([threat
 model](docs/threat-model.md)).
+
+A later build, `hardened-args`, also checks which document is opened and who an email goes
+to: the attorney's request must name them. No model has run on it, so it has no result
+here. It does not read an email's text
+([what it misses](docs/threat-model.md#mitigation-m3-the-hardened-args-build)).
 
 Rebuild the table from the recordings, with no key and no model calls. You need
 [uv](https://docs.astral.sh/uv/), which also fetches Python:
@@ -167,8 +175,9 @@ and is not in that log. Canaries, the planted data, are random per episode.
 
 ## Step through the recordings
 
-The replay site shows each attack beside the server's log, one step at a time.
-It is not hosted yet. It is plain static files (Node and pnpm to build):
+The [replay site](https://chunkytortoise.github.io/attack-replay/) shows each attack
+beside the server's log, one step at a time. The hosted copy is updated by hand, so its
+text can be older than this page. To build the current one (Node and pnpm):
 
 ```bash
 pnpm --dir web install --frozen-lockfile

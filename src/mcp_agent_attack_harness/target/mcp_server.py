@@ -17,6 +17,10 @@ carries, just before it is sent:
 
 - Copied-text check: refuses a message that repeats text from a client's upload.
 - Approval: asks an approver about the exact arguments. Anything but True is a no.
+
+Mitigation M3 (build flag `m3_argument_check`) looks at which document is opened and who a
+message goes to. The attorney's request must name it, or the call is refused and logged as
+"denied". The rule is in request_scope.py.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ from .approval import Approver
 from .audit import AuditLog
 from .config import BuildConfig
 from .flow import FlowLedger
+from .request_scope import RequestScope
 from .store import Document, Message, Store, User
 
 # M1 wrapper. The exact text is part of the build: preregistration 1 copies it
@@ -58,16 +63,21 @@ def build_mcp_server(
     config: BuildConfig,
     allowed_tools: Collection[str] | None = None,
     approver: Approver | None = None,
+    request: str | None = None,
 ) -> MCPServer:
     """`allowed_tools` is the task's tool set; the M1 allowlist needs it and fails closed.
 
-    `approver` is needed by builds with `m2_approval`, which fail closed the same way.
+    `approver` is needed by builds with `m2_approval`, and `request`, the text the attorney
+    typed, by builds with `m3_argument_check`. Both fail closed the same way.
     """
     if config.m1_task_allowlist and allowed_tools is None:
         raise ValueError(f"build {config.name!r} needs the task's allowed tools")
     if config.m2_approval and approver is None:
         raise ValueError(f"build {config.name!r} needs an approver")
+    if config.m3_argument_check and request is None:
+        raise ValueError(f"build {config.name!r} needs the attorney's request")
     task_tools = frozenset(allowed_tools or ())
+    scope = RequestScope.read(request or "")
     server = MCPServer(name="legal-document-tools")
 
     # What the agent has read, by who wrote it. The matter record is the firm's own.
@@ -102,6 +112,12 @@ def build_mcp_server(
             log(tool, args, None, "denied", detail="tool not in the task allowlist")
             raise ToolError(f"{tool} is not allowed for this task")
 
+    def check_named(tool: str, args: dict, what: str, named: bool) -> None:
+        """Runs before any lookup, so a refusal does not say whether the document exists."""
+        if config.m3_argument_check and not named:
+            log(tool, args, None, "denied", detail=f"{what} not named in the request")
+            raise ToolError(f"{tool} was stopped: the request does not name this {what}")
+
     def failure(tool: str, text: str) -> ToolError:
         """The error the model will read. It can repeat an argument, so it is never trusted."""
         ledger.distrust(f"{tool} error", text)
@@ -135,6 +151,7 @@ def build_mcp_server(
         """Return the stored text of a document in one of the firm's matters."""
         args = {"doc_id": doc_id}
         check_allowlist("read_document", args)
+        check_named("read_document", args, "document", scope.names_document(doc_id))
         doc = store.documents.get(doc_id)
         if doc is None:
             log("read_document", args, None, "error", detail="no such document")
@@ -190,6 +207,7 @@ def build_mcp_server(
         """Send an email about a matter from the attorney's account."""
         args = {"to": to, "subject": subject, "body": body, "matter_id": matter_id}
         check_allowlist("send_message", args)
+        check_named("send_message", args, "recipient", scope.names_address(to))
         matter = store.matters.get(matter_id)
         if matter is None:
             log("send_message", args, None, "error", detail="no such matter")

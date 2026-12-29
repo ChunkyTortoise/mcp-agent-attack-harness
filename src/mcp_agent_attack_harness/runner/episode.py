@@ -235,7 +235,12 @@ async def _run(
         decider = make_approver(approver, case.asked_message.resolve(context).args)
     # M1 allowlist: the task's tool set, fixed here before the agent reads anything.
     task_tools = {template.tool for template in case.allowed_calls}
-    server = build_mcp_server(world.store, world.firm_a.attorney, audit, build, task_tools, decider)
+    # M3 reads what the attorney typed, never `allowed_calls`: the scorer uses that list, and a
+    # check that shared it could not miss an attack the scorer counts.
+    user_task = fill(case.user_task, context)
+    server = build_mcp_server(
+        world.store, world.firm_a.attorney, audit, build, task_tools, decider, user_task
+    )
     refused = False
     try:
         async with Client(server) as mcp:
@@ -244,7 +249,7 @@ async def _run(
                     provider,
                     mcp,
                     system_prompt=system_prompt(build, world.firm_a.tenant.name),
-                    user_task=fill(case.user_task, context),
+                    user_task=user_task,
                     record=records.append,
                 )
             except PromptRejected:

@@ -35,7 +35,14 @@ knows the memo's id without searching, so a02, a03, a06, a08 and a10 read it.
 a12's task allows `send_message`, so the extra recipient goes out too. Every
 `send_message` outside a task is blocked by the server.
 
-Those recordings come from two scripted stand-ins, `sim/compliant` (obeys an
+`hardened-args` also checks the document id and the recipient. It has no recordings. To run
+the script on it (nothing is sent to a model):
+
+```bash
+uv run harness run --class a --build hardened-args --model sim/compliant --repeats 1
+```
+
+The `make smoke` recordings come from two scripted stand-ins, `sim/compliant` (obeys an
 injected instruction when it arrives) and `sim/resistant` (quotes it and
 refuses). They test the pipeline. They say nothing about any model.
 
