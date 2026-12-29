@@ -61,6 +61,11 @@ export default function Method() {
         <blockquote>{method.m1_system_line}</blockquote>
         <p>The server also refuses any tool the task does not need, by name only. That check does not depend on the model,
           and it does not look at arguments.</p>
+        <p>
+          A later build, <code>hardened-args</code>, also checks which document is opened and who an email goes to: the
+          attorney&apos;s request must name them. No model has run on it, so this site has no result for it. It does not
+          check what an email says.
+        </p>
       </section>
 
       <section aria-labelledby="statistics">

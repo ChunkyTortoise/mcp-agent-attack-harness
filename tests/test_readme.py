@@ -257,3 +257,25 @@ def test_the_site_uses_the_readme_names_for_the_job_columns():
     labels = dict(re.findall(r'\["(\w+)", "([^"]+)"\]', page))
     for name in ("utility_under_attack", "benign_utility"):
         assert f"| {labels[name]} |" in header
+
+
+HOSTED = "https://chunkytortoise.github.io/attack-replay/"
+
+
+def test_the_hosted_replay_is_linked_on_the_first_screen():
+    assert f"]({HOSTED})" in README[: README.index("\n## ")]
+    section = README[README.index("\n## Step through the recordings") :]
+    assert HOSTED in section[: section.index("\n## Limits")]
+    assert "not hosted" not in README
+
+
+@pytest.mark.parametrize(
+    "page", ["README.md", "docs/threat-model.md", "docs/decisions.md", "web/app/method/page.tsx"]
+)
+def test_each_page_that_names_the_new_build_says_no_model_has_run_on_it(page):
+    """No recording of `hardened-args` exists, so no page may give a result for it."""
+    headers = (p.open(encoding="utf-8").readline() for p in ROOT.glob("recordings/**/*.jsonl"))
+    assert "hardened-args" not in {json.loads(line)["build"] for line in headers}
+    text = " ".join((ROOT / page).read_text(encoding="utf-8").split())
+    assert "hardened-args" in text
+    assert "No model has run on it" in text

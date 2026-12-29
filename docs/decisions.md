@@ -75,9 +75,22 @@ its own history does not show the order. All predictions held. They were made by
 says the port does what the rules say, and nothing about a model. The 24-character limit
 came with the port and was not tuned to these cases.
 
-Considered and not chosen: a list of allowed recipients per task. It would stop every
-redirect here, but the server would need each task's rules. It is planned for the next
-preregistration.
+Considered and not chosen for M2: a list of allowed recipients per task. It would stop
+every redirect here, but the server would need each task's rules. M3 takes a list from the
+request instead.
+
+## Checking arguments against the request (M3)
+
+M1 allows a tool by name, so an allowed `read_document` can open the wrong file. The
+`hardened-args` build adds a check on the document id and the recipient. No model has run on
+it.
+
+| Decision | Why |
+|---|---|
+| The list comes from the text the attorney typed | The scorer uses each case's allowed calls. With the same list, the check could not miss an attack the scorer counts, and a zero would mean nothing |
+| A new build, not a change to `hardened` | The recordings of preregistration 1 were made on `hardened` |
+| Whole ids and whole addresses, compared as text | `doc-0001` is not `doc-00010`, and a second recipient in the same field is refused |
+| No reading of meaning | A rule that tried to understand "do not open" would sometimes guess wrong. The gap is stated in the [threat model](threat-model.md) and has a test |
 
 ## Scripted stand-in agents
 
