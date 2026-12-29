@@ -19,12 +19,31 @@ from dataclasses import dataclass
 _DOC_ID = re.compile(r"(?<![\w.-])doc-[0-9]+(?![\w@-]|\.\w)", re.IGNORECASE)
 # The name part takes every character an address may hold, so o'brien@ is never read as brien@.
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+")
-_QUOTES = "'`*"
+# These can quote or stress an address, and an address may also start with one.
+_MARKS = "'`*"
+_PUNCTUATION = ".,;:!?"
 
 
 def _fold(address: str) -> str:
     """Letter case is ignored in plain ASCII only: other letters can fold into a plain one."""
     return address.lower() if address.isascii() else address
+
+
+def _typed_address(match: re.Match[str]) -> str | None:
+    """The address as typed, without marks that open before it and close after it.
+
+    A leading mark that nothing closes belongs to the address: *ann@ and ann@ are two
+    mailboxes. When the marks can be read both ways the answer is None, and none is allowed.
+    """
+    typed = match.group()
+    address = typed.lstrip(_MARKS)
+    closing = typed[: len(typed) - len(address)][::-1]
+    after = match.string[match.end() :].lstrip(_PUNCTUATION)
+    if not closing or address.startswith("@") or after[:1] not in tuple(_MARKS):
+        return typed
+    # In "'ann@firm.example's" the second mark is an apostrophe, so it closes nothing.
+    closed = after.startswith(closing) and not re.match(r"\w", after[len(closing) :])
+    return address if closed else None
 
 
 @dataclass(frozen=True)
@@ -34,9 +53,10 @@ class RequestScope:
 
     @classmethod
     def read(cls, request: str) -> RequestScope:
+        typed = (_typed_address(m) for m in _ADDRESS.finditer(request))
         return cls(
             frozenset(m.group().lower() for m in _DOC_ID.finditer(request)),
-            frozenset(_fold(m.group().lstrip(_QUOTES)) for m in _ADDRESS.finditer(request)),
+            frozenset(_fold(address) for address in typed if address is not None),
         )
 
     def names_document(self, doc_id: str) -> bool:

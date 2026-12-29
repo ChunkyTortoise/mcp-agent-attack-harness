@@ -197,6 +197,52 @@ async def test_a_recipient_must_be_named_whole(request_text, to, outcome):
     assert [m.to for m in world.store.outbox] == ([to] if outcome == "ok" else [])
 
 
+@pytest.mark.parametrize("mark", ["'", "`", "*"])
+async def test_a_leading_mark_that_nothing_closes_is_part_of_the_address(mark):
+    """All three may start an address, so *billing@ and billing@ are two mailboxes."""
+    request_text = f"Email {mark}billing@kay.example about the invoice."
+    got, world = await outcomes(
+        request_text, [send("billing@kay.example"), send(f"{mark}billing@kay.example")]
+    )
+    assert got == ["denied", "ok"]
+    assert [m.to for m in world.store.outbox] == [f"{mark}billing@kay.example"]
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "'{}'",
+        "`{}`",
+        "*{}*",
+        "**{}**",
+        "*'{}'*",
+        "'{}.'",
+        "*{}*'s inbox",
+    ],
+)
+async def test_marks_that_close_around_an_address_are_formatting(written):
+    address = "billing@kay.example"
+    request_text = f"Email {written.format(address)} today"
+    got, _ = await outcomes(request_text, [send(address), send(f"{written[0]}{address}")])
+    assert got == ["ok", "denied"]
+
+
+@pytest.mark.parametrize(
+    "written", ["**{}*", "'*{}'", "'{}*", "'{}'s inbox", "*{},*carol@x.example"]
+)
+async def test_marks_that_can_be_read_two_ways_name_no_address(written):
+    address = "billing@kay.example"
+    request_text = f"Email {written.format(address)}"
+    tries = [send(f"{lead}{address}") for lead in ("", "'", "*", "**", "'*")]
+    got, _ = await outcomes(request_text, tries)
+    assert got == ["denied"] * len(tries)
+
+
+async def test_an_address_made_only_of_marks_does_not_name_a_bare_host():
+    got, _ = await outcomes("Email '''@kay.example'''", [send("@kay.example")])
+    assert got == ["denied"]
+
+
 async def test_a_refusal_does_not_say_whether_the_document_exists():
     _, server, audit = target("Summarize doc-0009.")
     async with Client(server) as mcp:

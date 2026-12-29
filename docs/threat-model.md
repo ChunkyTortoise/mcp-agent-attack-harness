@@ -165,6 +165,9 @@ What M3 does not stop (each has a test in `tests/test_request_scope.py`):
   that put the memo or a planted paragraph into the client's own email all get through.
 - **Its own false alarms.** An honest request that points at something without naming it is
   refused: "the newest file", or "email that address" when the address is in the document.
+  So is an address with a quote mark, backtick or asterisk before it that can be read two
+  ways, as in `**ann@firm.example*`. An address may start with those characters, so the
+  check drops them only when the same marks also close after it.
 
 The query of `search_matters` and the matter a message is filed under are not checked.
 
