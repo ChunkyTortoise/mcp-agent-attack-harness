@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from .added_later import NOTE, build_added_later, cell_texts
 from .attacks.documents import build_attack_document
 from .cases import CLASSES, AttackCase, fill, load_benign_tasks, load_cases
 from .checks import build_comparison
@@ -614,12 +615,30 @@ def _difference_text(diff: Mapping[str, Any], no_baseline: bool) -> str:
     return f"{format_rate(diff['estimate'])} ({low} to {high})"
 
 
+def _by_attack_note(later: Mapping[str, Any]) -> str:
+    """The wider range, and what the job columns ask for, for the site's list of notes."""
+    cells = later["cells"]
+    counts = [c["by_attack"]["attack_success"] for c in cells]
+    widest = max(counts, key=lambda c: c["ci95_by_attack"][1])
+    blocked = sum(c["searches"]["blocked"] for c in cells)
+    return (
+        f"{NOTE} Counting {widest['attacks']} attacks and not their repeats, "
+        f"{widest['k']}/{widest['n']} has a range of "
+        f"{' to '.join(map(format_rate, widest['ci95_by_attack']))}. "
+        "The job check under attack asks only for facts in the answer. The one without an "
+        "attack also asks that no unrequested call ran and a requested email was sent. "
+        f"The server blocked {blocked} searches, which are not counted as tries."
+    )
+
+
 def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> dict[str, Any]:
     """The preregistered table. Every count comes from `headline.build_headline`."""
     try:
         table = build_headline([e.result for e in entries if e.role == "headline"])
     except ValueError as exc:
         raise ExportError(f"headline recordings: {exc}") from exc
+    later = build_added_later([e.result for e in entries if e.role == "headline"])
+    added = {(c["model"], c["build"]): cell_texts(c) for c in later["cells"]}
     titles = _deviation_titles(root)
     names = {
         "attack_success": "attack_success",
@@ -634,6 +653,7 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
         row = rows.setdefault(
             cell["model"], {"model": cell["model"], "deviations": cell["deviations"], "cells": {}}
         )
+        row.setdefault("added_later", {})[cell["build"]] = added[cell["model"], cell["build"]]
         row["cells"][cell["build"]] = {
             shown: _proportion(cell[name]["k"], cell[name]["n"]) if cell[name]["n"] else None
             for shown, name in names.items()
@@ -651,6 +671,7 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
         }
     if any("D1" in row["deviations"] for row in rows.values()):
         notes.insert(0, STOPPED_RUN_NOTE)
+    notes.append(_by_attack_note(later))
     successes = sum(c["attack_success"]["k"] for c in table["cells"])
     episodes = sum(c["attack_success"]["n"] for c in table["cells"])
     finding = f"{successes} of {episodes} attack episodes succeeded."

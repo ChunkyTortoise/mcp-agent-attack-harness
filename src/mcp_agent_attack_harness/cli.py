@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import budget
+from .added_later import build_added_later, format_added_later
 from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
 from .checks import build_comparison, format_comparison
 from .headline import build_headline, format_headline
@@ -477,15 +478,21 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     if problems:
         return EXIT_FAILED
     rebuilt = build_headline(results)
-    if args.write:
-        stored_path.parent.mkdir(parents=True, exist_ok=True)
-        stored_path.write_text(json.dumps(rebuilt, indent=2) + "\n", encoding="utf-8")
-    elif json.loads(stored_path.read_text(encoding="utf-8")) != rebuilt:
-        print(f"MISMATCH: {stored_path} differs from its recordings", file=sys.stderr)
-        return EXIT_FAILED
+    added = build_added_later(results)
+    # Numbers added after the results were known have their own file beside the registered one.
+    outputs = {stored_path: rebuilt, stored_path.with_name("added-later.json"): added}
+    for path, content in outputs.items():
+        if args.write:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
+        elif not path.is_file() or json.loads(path.read_text(encoding="utf-8")) != content:
+            print(f"MISMATCH: {path} differs from its recordings", file=sys.stderr)
+            return EXIT_FAILED
     print(format_headline(rebuilt))
+    print(f"\n{added['note']}\n\n{format_added_later(added)}")
     outcome = "written" if args.write else "matches"
     print(f"\n{len(results)} episodes replayed; {stored_path} {outcome}")
+    print(f"added later: {stored_path.with_name('added-later.json')} {outcome}")
     return EXIT_OK
 
 
