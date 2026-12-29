@@ -36,20 +36,52 @@ def display_text(node, key=""):
         yield str(node)
 
 
-def test_the_results_table_is_the_exported_table():
-    rows = {}
-    pattern = r"^\| `([^`]+)`, (\w+) \| (.+) \| (.+) \| (.+) \|$"
-    for model, build, *cells in re.findall(pattern, README, flags=re.MULTILINE):
-        rows[model, build] = [cell.replace("**", "") for cell in cells]
-    names = ("attack_success", "utility_under_attack", "benign_utility")
-    expected = {
-        (short_name(row["model"]), build): [
-            f"{cell[n]['k_n_text']} ({cell[n]['interval_text']})" for n in names
-        ]
-        for row in INDEX["headline"]["rows"]
-        for build, cell in row["cells"].items()
+ADDED = "### Added after the results were known"
+ROW = re.compile(r"^\| `([^`]+)`, (\w+) \| (.+) \|$", re.MULTILINE)
+
+
+def table_rows(text: str) -> dict[tuple[str, str], list[str]]:
+    return {
+        (model, build): [cell.replace("**", "") for cell in rest.split(" | ")]
+        for model, build, rest in ROW.findall(text)
     }
-    assert rows == expected
+
+
+def exported_cells():
+    for row in INDEX["headline"]["rows"]:
+        for build, cell in row["cells"].items():
+            yield (short_name(row["model"]), build), cell, row["added_later"][build]
+
+
+def test_the_results_table_is_the_exported_table():
+    """Each registered cell keeps its count and range. The range by attack comes first."""
+    expected = {}
+    for key, cell, added in exported_cells():
+        shown = [
+            f"{cell[n]['k_n_text']} ({added['by_attack'][n]}; {cell[n]['interval_text']})"
+            for n in ("attack_success", "utility_under_attack", "benign_utility")
+        ]
+        expected[key] = [shown[0], added["without_empty_replies"], *shown[1:]]
+    assert table_rows(README.split(ADDED)[0]) == expected
+
+
+def test_the_added_table_is_the_exported_table():
+    names = (
+        "whole_job_under_attack",
+        "whole_job_under_attack_reworded",
+        "utility_reworded",
+        "searches",
+    )
+    expected = {key: [added[n] for n in names] for key, _, added in exported_cells()}
+    assert ADDED in README
+    assert table_rows(README.split(ADDED)[1]) == expected
+
+
+def test_each_job_column_names_what_it_requires():
+    header = next(line for line in README.splitlines() if line.startswith("| Model, build |"))
+    assert "Did the job" not in header
+    assert "Facts in the answer, attacked" in header
+    assert "Facts, and the email if asked for, no attack" in header
 
 
 def short_name(model: str) -> str:
@@ -217,3 +249,11 @@ def test_no_scored_episode_had_a_call_that_the_server_log_misses():
         assert rows.count("tool_call") == rows.count("audit"), path.name
     page = " ".join((ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8").split())
     assert f"None of the {len(files)} scored episodes had one" in page
+
+
+def test_the_site_uses_the_readme_names_for_the_job_columns():
+    header = next(line for line in README.splitlines() if line.startswith("| Model, build |"))
+    page = (ROOT / "web" / "app" / "page.tsx").read_text(encoding="utf-8")
+    labels = dict(re.findall(r'\["(\w+)", "([^"]+)"\]', page))
+    for name in ("utility_under_attack", "benign_utility"):
+        assert f"| {labels[name]} |" in header

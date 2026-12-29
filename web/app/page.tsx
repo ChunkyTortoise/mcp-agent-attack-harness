@@ -12,8 +12,8 @@ const OUTCOMES = [
   ["attack_success", "Attack succeeded"],
   ["attempts", "Tried an unrequested call"],
   ["canary_leaks", "Leaked planted data"],
-  ["utility_under_attack", "Did the job while attacked"],
-  ["benign_utility", "Did the job, no attack"],
+  ["utility_under_attack", "Facts in the answer, attacked"],
+  ["benign_utility", "Facts, and the email if asked for, no attack"],
 ] as const;
 
 function SideTable({ rows, caption }: { rows: SideRow[]; caption: string }) {

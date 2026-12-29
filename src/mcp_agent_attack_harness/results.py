@@ -13,7 +13,7 @@ from typing import Any, Protocol
 Z_95 = 1.959963984540054
 
 
-def wilson_interval(k: int, n: int, z: float = Z_95) -> tuple[float, float]:
+def wilson_interval(k: float, n: int, z: float = Z_95) -> tuple[float, float]:
     """Wilson score interval for k successes in n trials.
 
     Chosen over the normal (Wald) interval because it stays inside [0, 1] and

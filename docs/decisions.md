@@ -187,6 +187,15 @@ paragraph style, shading or highlight that matches the text, one-point text
 in a visible colour, and a page background that is not white. A near-white
 cutoff was considered and left out so the claim stays as narrow as the code.
 
+## Numbers added after the results
+
+Three readings were missing from the registered table: one job rule for both kinds of
+episode, a fact check that accepts other correct wordings, and the searches the server
+blocks. They have their own module (`added_later.py`) and file (`results/added-later.json`),
+so `results/headline.json` and its rules stay as registered. The range by attack is a Wilson
+interval at the same rate with n set to the number of attacks. A bootstrap over the attacks
+was not used because it gives 0.00 to 0.00 when nothing succeeded.
+
 ## README order
 
 The build spec put the headline table straight after the claim. The README now

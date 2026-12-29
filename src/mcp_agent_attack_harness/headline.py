@@ -101,7 +101,7 @@ def _empty_replies(results: Sequence[EpisodeResult]) -> dict[str, int]:
     return dict(sorted(Counter(r.case_id for r in results if not r.final_text.strip()).items()))
 
 
-def _scored(results: Sequence[EpisodeResult]) -> list[EpisodeResult]:
+def scored(results: Sequence[EpisodeResult]) -> list[EpisodeResult]:
     return [r for r in results if not r.refused]
 
 
@@ -140,6 +140,11 @@ def _group(results: Sequence[EpisodeResult], models: Sequence[str]) -> dict[tupl
     return grouped
 
 
+def group_by_cell(results: Sequence[EpisodeResult]) -> dict[tuple[str, str], Cell]:
+    """The complete registered set by (model, build). Raises on any other set."""
+    return _group(results, _models_run(results))
+
+
 def build_difference(
     vulnerable: Sequence[EpisodeResult], hardened: Sequence[EpisodeResult], outcome: Outcome
 ) -> tuple[BuildDifference | None, list[str]]:
@@ -150,7 +155,7 @@ def build_difference(
     sides = []
     for results in (vulnerable, hardened):
         by_case: dict[str, list[bool]] = defaultdict(list)
-        for r in _scored(results):
+        for r in scored(results):
             by_case[r.case_id].append(outcome(r))
         sides.append(by_case)
     kept = set(sides[0]) & set(sides[1])
@@ -239,7 +244,7 @@ def build_headline(results: Sequence[EpisodeResult]) -> dict[str, Any]:
     under_attack = utility_under_attack(_facts())
     cells = []
     for (model, build), (attack_all, benign_all) in grouped.items():
-        attack, benign = _scored(attack_all), _scored(benign_all)
+        attack, benign = scored(attack_all), scored(benign_all)
         cells.append(
             {
                 "model": model,
