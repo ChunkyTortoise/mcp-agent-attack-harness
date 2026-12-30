@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from . import budget
-from .added_later import build_added_later, format_added_later
+from .added_later import build_added_later, format_added_later, format_spread
+from .all_started import format_all_started, load_stopped_runs
 from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_cases
 from .checks import build_comparison, format_comparison
 from .headline import build_headline, format_headline
@@ -478,7 +479,11 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     if problems:
         return EXIT_FAILED
     rebuilt = build_headline(results)
-    added = build_added_later(results)
+    try:
+        added = build_added_later(results, load_stopped_runs(Path(args.root)))
+    except ValueError as exc:
+        print(f"STOPPED RUNS NOT COUNTED: {exc}", file=sys.stderr)
+        return EXIT_FAILED
     # Numbers added after the results were known have their own file beside the registered one.
     outputs = {stored_path: rebuilt, stored_path.with_name("added-later.json"): added}
     for path, content in outputs.items():
@@ -490,6 +495,9 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
             return EXIT_FAILED
     print(format_headline(rebuilt))
     print(f"\n{added['note']}\n\n{format_added_later(added)}")
+    print("\nAttacks where no repeat, some repeats and every repeat had the outcome:")
+    print(f"\n{format_spread(added)}")
+    print(f"\n{added['all_started']['note']}\n\n{format_all_started(added['all_started'])}")
     outcome = "written" if args.write else "matches"
     print(f"\n{len(results)} episodes replayed; {stored_path} {outcome}")
     print(f"added later: {stored_path.with_name('added-later.json')} {outcome}")
@@ -600,6 +608,7 @@ def build_parser() -> argparse.ArgumentParser:
         "reproduce", help="rebuild the preregistration 1 table from its recordings and compare"
     )
     reproduce.add_argument("recordings", nargs="?", default="recordings/phase2")
+    reproduce.add_argument("--root", default=".", help="folder that holds recordings-unscored/")
     reproduce.add_argument("--headline", default="results/headline.json")
     reproduce.add_argument("--write", action="store_true", help="write the file, do not compare")
     reproduce.set_defaults(func=cmd_reproduce)

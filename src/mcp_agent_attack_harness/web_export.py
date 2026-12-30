@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .added_later import NOTE, build_added_later, cell_texts
+from .all_started import load_stopped_runs
 from .attacks.documents import build_attack_document
 from .cases import CLASSES, AttackCase, fill, load_benign_tasks, load_cases
 from .checks import build_comparison
@@ -637,7 +638,11 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
         table = build_headline([e.result for e in entries if e.role == "headline"])
     except ValueError as exc:
         raise ExportError(f"headline recordings: {exc}") from exc
-    later = build_added_later([e.result for e in entries if e.role == "headline"])
+    try:
+        stopped = load_stopped_runs(root)
+        later = build_added_later([e.result for e in entries if e.role == "headline"], stopped)
+    except ValueError as exc:
+        raise ExportError(f"stopped runs: {exc}") from exc
     added = {(c["model"], c["build"]): cell_texts(c) for c in later["cells"]}
     titles = _deviation_titles(root)
     names = {

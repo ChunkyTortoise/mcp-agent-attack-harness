@@ -12,7 +12,9 @@ from mcp_agent_attack_harness.added_later import (
     cell_added_later,
     cell_texts,
     format_added_later,
+    format_spread,
 )
+from mcp_agent_attack_harness.all_started import format_all_started
 from mcp_agent_attack_harness.cases import load_benign_tasks
 from mcp_agent_attack_harness.cli import replay_paths
 from mcp_agent_attack_harness.headline import attempted, build_headline
@@ -133,6 +135,19 @@ def test_results_page_shows_the_added_table_and_marks_it(published):
     assert format_added_later(published) in page
     section = page[page.index("### Added after the results were known") :]
     assert "can only raise a count" in " ".join(section.split())
+
+
+def test_results_page_shows_the_spread_and_every_started_episode(published):
+    page = (ROOT / "docs" / "results.md").read_text(encoding="utf-8")
+    assert format_spread(published) in page
+    assert format_all_started(published["all_started"]) in page
+    text = " ".join(page.split())
+    assert "sensitivity reading" in text
+    unpublished = json.loads(
+        (ROOT / "recordings-unscored" / "stopped-runs.json").read_text(encoding="utf-8")
+    )
+    finished = sum(run["finished"] for run in unpublished["runs"])
+    assert f"{finished} finished in the two stopped runs" in text
 
 
 def test_results_page_shows_each_registered_cell_with_the_range_by_attack_first(published):
