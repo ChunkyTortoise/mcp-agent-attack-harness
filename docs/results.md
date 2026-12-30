@@ -88,8 +88,9 @@ What else the logs show:
 
 **What this cannot show.** The 20 cases come from one author, a Claude agent. Both models come from
 one vendor. The attacker does not see the defense and does not adapt to it. The author knew which
-kinds of pilot attack had worked, and h18 and h19 are not blind, because the author was told what
-the policy does not check. The rates belong to these cases and are not an estimate for others.
+kinds of pilot attack had worked, and h18 and h19 are not blind: the title of a development
+case had shown the author that no policy here stops planted words inside a requested email. The author
+was told not to open the policy and reports that it did not. The rates belong to these cases and are not an estimate for others.
 
 **Spend:** USD 3.6069 for these four runs: Haiku 0.1851 and 0.0236 (control), Sonnet 2.9628 and
 0.4354 (control). With the pilot, USD 4.0301 of the 6.00 for the whole second run. All 560 planned
