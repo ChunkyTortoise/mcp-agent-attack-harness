@@ -1,4 +1,4 @@
-"""Command line: `harness run`, `replay`, `checks`, `reproduce` and `export-web`."""
+"""Command line: `harness run`, `replay`, `checks`, `reproduce`, `export-web` and `run2`."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from .cases import CLASSES, AttackCase, BenignTask, load_benign_tasks, load_case
 from .checks import build_comparison, format_comparison
 from .headline import build_headline, format_headline
 from .results import aggregate, build_label, format_summary, format_utility
+from .run2.cli import add_parser as add_run2
 from .runner.episode import (
     BENIGN_MODE,
     EpisodeResult,
@@ -623,6 +624,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="write nothing; exit 1 if the committed JSON differs from a fresh export",
     )
     export.set_defaults(func=cmd_export_web)
+    add_run2(sub)
     return parser
 
 

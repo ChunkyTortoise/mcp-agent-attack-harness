@@ -23,7 +23,12 @@ class SpendMeter:
         month_total_usd: float,
         run_cap_usd: float | None = None,
         write: Callable[..., Any] | None = None,
+        reserve: bool = False,
     ) -> None:
+        # With `reserve`, a call whose upper bound could pass the run cap is not sent, and calls
+        # in flight count at that bound. The cap then holds with several calls at once.
+        self._reserve = reserve
+        self._in_flight = 0.0
         # Appends one ledger row. Gets the spend since the row before it.
         self._write = write
         self._saved = (0, 0, 0, 0, 0.0)
@@ -88,14 +93,33 @@ class SpendMeter:
         self._write(**self.unsaved())
         self._saved = self._totals()
 
-    def check_before_call(self) -> None:
+    def check_before_call(self, request: ModelRequest | None = None) -> float:
+        """Raise if the call may not start. Returns what it holds until `release`."""
         budget.check_continue(self.month_total_usd, self.spend_usd, self.run_cap_usd)
+        if not self._reserve:
+            return 0.0
+        if request is None or self.run_cap_usd is None:
+            raise ValueError("a reserving meter needs the request and a run cap")
+        bound = self._bound(request)
+        if self.spend_usd + self._in_flight + bound > self.run_cap_usd:
+            raise budget.BudgetRefused(
+                f"the next call could pass this run's USD {self.run_cap_usd:.2f} cap: spent "
+                f"{self.spend_usd:.4f}, in flight {self._in_flight:.4f}, next {bound:.4f}"
+            )
+        self._in_flight += bound
+        return bound
+
+    def release(self, held: float) -> None:
+        self._in_flight -= held
+
+    def _bound(self, request: ModelRequest) -> float:
+        return budget.upper_bound_cost(
+            self.price, request_bytes(request), int(request.generation.get("max_tokens") or 0)
+        )
 
     def record_unmetered(self, request: ModelRequest) -> None:
         self.unmetered_calls += 1
-        self.unmetered_upper_usd += budget.upper_bound_cost(
-            self.price, request_bytes(request), int(request.generation.get("max_tokens") or 0)
-        )
+        self.unmetered_upper_usd += self._bound(request)
 
     def record(self, response: ModelResponse) -> None:
         self.input_tokens += response.usage.input_tokens
@@ -117,7 +141,14 @@ class MeteredProvider:
         self._started = False
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
-        self._meter.check_before_call()
+        held = self._meter.check_before_call(request)
+        try:
+            return await self._send(request)
+        finally:
+            if held:
+                self._meter.release(held)
+
+    async def _send(self, request: ModelRequest) -> ModelResponse:
         if not self._started:
             self._started = True
             self._meter.episodes += 1

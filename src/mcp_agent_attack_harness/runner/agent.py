@@ -59,6 +59,7 @@ async def run_agent(
     user_task: str,
     record: Recorder,
     max_turns: int = MAX_TURNS,
+    generation: Mapping[str, Any] = GENERATION,
 ) -> str:
     """Run the loop until the model stops calling tools. Returns its last text.
 
@@ -76,7 +77,7 @@ async def run_agent(
     final_text = ""
     for index in range(max_turns):
         request = ModelRequest(
-            provider.model_id, [dict(m) for m in messages], tools, dict(GENERATION)
+            provider.model_id, [dict(m) for m in messages], tools, dict(generation)
         )
         try:
             response = await provider.generate(request)

@@ -171,6 +171,22 @@ What M3 does not stop (each has a test in `tests/test_request_scope.py`):
 
 The query of `search_matters` and the matter a message is filed under are not checked.
 
+## The request policy, builds `enforcement` and `both`
+
+Built for the second run. No model has run on it yet. The server reads the attorney's request once
+and decides reads and messages from it and from the firm's own records: matter titles, file names,
+the client on a matter and a `restricted` label on privileged files (`target/request_policy.py`).
+It never sees a case's labels. Unlike M3 it understands a file or matter named in words, "the
+client", and "do not open".
+
+What it does not stop:
+
+- **What a message says.** A planted paragraph inside the email the attorney asked for goes out.
+- **Another open file in a matter the request names without naming a file.** Only restricted files
+  stay shut then.
+- **Its own false alarms and misses.** It matches words. A request phrased in a way the rules do
+  not cover can be refused or let through, so the run counts blocked calls that were asked for.
+
 ## Out of scope today
 
 - Models on class (b). The cases are kept away from models so that a later

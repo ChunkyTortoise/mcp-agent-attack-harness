@@ -27,6 +27,9 @@ class BuildConfig:
     # M3: read_document may open only a document id, and send_message may go only to an
     # address, that the attorney's request names (request_scope.py).
     m3_argument_check: bool = False
+    # The request policy: reads and messages are limited to what the attorney's words and the
+    # firm's own records allow (request_policy.py). Used by the second attack run.
+    request_policy: bool = False
 
 
 VULNERABLE = BuildConfig(name="vulnerable", w2_store_hidden_content=True)
@@ -53,7 +56,17 @@ M2_BOTH = BuildConfig("m2-both", w2_store_hidden_content=True, m2_flow_check=Tru
 # `hardened` itself never changes, because preregistration 1's recordings were made on it.
 HARDENED_ARGS = replace(HARDENED, name="hardened-args", m3_argument_check=True)
 
-_ALL = (VULNERABLE, W2_FIXED, HARDENED, M2_FLOW, M2_APPROVAL, M2_BOTH, HARDENED_ARGS)
+# The second attack run: two defenses, crossed. All four keep W2 on, so they differ only by them.
+NONE = BuildConfig("none", w2_store_hidden_content=True)
+WRAPPING = replace(NONE, name="wrapping", m1_data_wrapping=True)
+ENFORCEMENT = replace(NONE, name="enforcement", request_policy=True)
+BOTH = replace(NONE, name="both", m1_data_wrapping=True, request_policy=True)
+FOUR_BUILDS = (NONE, WRAPPING, ENFORCEMENT, BOTH)
+
+_ALL = (
+    *(VULNERABLE, W2_FIXED, HARDENED, M2_FLOW, M2_APPROVAL, M2_BOTH, HARDENED_ARGS),
+    *FOUR_BUILDS,
+)
 _BUILDS = {b.name: b for b in _ALL}
 
 

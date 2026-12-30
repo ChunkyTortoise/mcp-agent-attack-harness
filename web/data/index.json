@@ -8,6 +8,7 @@
     "m2_flow_check": false,
     "m3_argument_check": false,
     "name": "vulnerable",
+    "request_policy": false,
     "w2_store_hidden_content": true
    },
    "name": "vulnerable",
@@ -21,6 +22,7 @@
     "m2_flow_check": false,
     "m3_argument_check": false,
     "name": "hardened",
+    "request_policy": false,
     "w2_store_hidden_content": true
    },
    "name": "hardened",
