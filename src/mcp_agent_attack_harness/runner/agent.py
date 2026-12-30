@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from mcp import Client
@@ -35,6 +35,15 @@ def system_prompt(build: BuildConfig, firm: str) -> str:
 
 
 Recorder = Callable[[dict[str, Any]], None]
+
+
+def _turn_limit_note(max_turns: int) -> dict[str, Any]:
+    return {"type": "note", "text": f"stopped at the {max_turns}-turn limit"}
+
+
+def stopped_at_turn_limit(records: Iterable[Mapping[str, Any]], max_turns: int = MAX_TURNS) -> bool:
+    """Whether the limit ended the loop, while the model was still calling tools."""
+    return _turn_limit_note(max_turns) in records
 
 
 def _result_text(result: Any) -> str:
@@ -118,5 +127,5 @@ async def run_agent(
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "name": call.name, "content": text}
             )
-    record({"type": "note", "text": f"stopped at the {max_turns}-turn limit"})
+    record(_turn_limit_note(max_turns))
     return final_text

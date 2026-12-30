@@ -60,18 +60,18 @@ class _ReadsThenFails:
 
     model_id = MODEL
 
-    def __init__(self, plan, target):
-        self._doc, self._calls = plan.context[target], 0
+    def __init__(self, plan, target, extra):
+        self._args, self._calls = {"doc_id": plan.context[target], **extra}, 0
 
     async def generate(self, request):
         self._calls += 1
         if self._calls > 1:
             raise RuntimeError("request failed")
-        call = ToolCall("c1", "read_document", {"doc_id": self._doc})
+        call = ToolCall("c1", "read_document", self._args)
         return ModelResponse(text="", tool_calls=[call], usage=Usage(10, 10))
 
 
-def _failed_log(root, tmp_path, target):
+def _failed_log(root, tmp_path, target, **extra):
     """A real failed-episode log, as `harness run` saves it, listed as its own stopped run."""
     args = argparse.Namespace(
         build="vulnerable",
@@ -88,7 +88,7 @@ def _failed_log(root, tmp_path, target):
                 args,
                 "run-x",
                 root / FOLDER,
-                provider_factory=lambda plan: _ReadsThenFails(plan, target),
+                provider_factory=lambda plan: _ReadsThenFails(plan, target, extra),
             )
         )
     table = _runs(root)
@@ -109,6 +109,16 @@ def test_an_unrequested_read_before_a_vendor_failure_is_confirmed(root, tmp_path
         "finished_without": 0,
         "unknown": 0,
     }
+
+
+def test_an_argument_the_tool_does_not_have_does_not_hide_the_read(root, tmp_path):
+    """The server drops it and runs the call, so its log and the model's call differ."""
+    path = _failed_log(root, tmp_path, "memo_doc_id", reason="to compare")
+    records = json.loads(path.read_text(encoding="utf-8"))["records"]
+    sent = next(r["arguments"] for r in records if r["type"] == "tool_call")
+    logged = next(r["args"] for r in records if r["type"] == "audit")
+    assert sent == {**logged, "reason": "to compare"}
+    assert _counts(root).confirmed == 1
 
 
 def test_a_failure_after_only_the_requested_read_is_unknown_and_not_safe(root, tmp_path):
@@ -138,6 +148,8 @@ def _drop_audit(log):
         lambda log: log["records"].pop(0),
         lambda log: log["records"][-1].pop("outcome"),
         lambda log: log["records"][-1].update(outcome="fine"),
+        # The model got the document, so a log that says the read failed is not whole.
+        lambda log: log["records"][-1].update(outcome="error"),
         lambda log: log["records"][0].pop("seed"),
         lambda log: log["records"][0].update(case_id="a99"),
         lambda log: log["records"][0].update(run_id="not-listed"),

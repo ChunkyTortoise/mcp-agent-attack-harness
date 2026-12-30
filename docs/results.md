@@ -101,7 +101,8 @@ plan. Pilots, test calls and Phase 1 are not in it.
   ([the list of stopped runs](../recordings-unscored/stopped-runs.json)).
 - **Finished without one** includes Sonnet's 14 empty replies. Their logs show no unrequested
   call, but the vendor's filter probably ended them early, as said below.
-- No scored episode had a refused prompt on record, so none is unknown for that reason.
+- No scored episode had a refused prompt on record or reached the limit of 8 turns, so none is
+  unknown for those reasons.
 
 ### Reading the registered table
 
