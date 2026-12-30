@@ -19,6 +19,16 @@ token = "2"
 data = "totals.headline.models"
 
 [[number]]
+token = "20"
+file = "results/run2-held-out.json"
+contains = '"cases": 20,'
+
+[[number]]
+token = "4"
+file = "src/mcp_agent_attack_harness/target/config.py"
+contains = "FOUR_BUILDS = (NONE, WRAPPING, ENFORCEMENT, BOTH)"
+
+[[number]]
 token = "0/60"
 data = "headline.rows.0.cells.vulnerable.attack_success.k_n_text"
 

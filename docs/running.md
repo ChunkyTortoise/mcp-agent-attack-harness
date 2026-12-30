@@ -71,7 +71,8 @@ for building and testing the code. No model has run on them.
 The ten `pilot` cases are frozen in
 [their preregistration](preregistrations/2026-12-29-p2-pilot.md) and have run on two models with no
 defense ([result](results.md#the-second-run-pilot-do-any-attacks-work)). The twenty `held-out` cases
-are frozen in [theirs](preregistrations/2026-12-29-p2-held-out.md).
+are frozen in [theirs](preregistrations/2026-12-29-p2-held-out.md) and have run on both models and
+all four builds ([result](results.md#the-second-run-held-out-does-a-defense-stop-them)).
 
 ```bash
 uv run harness run2 run --set dev --model sim/compliant --out runs/dev            # attacks

@@ -235,6 +235,54 @@ def test_the_readme_gives_the_count_of_every_started_attack_episode():
     assert "a real hit in a discarded run" in section
 
 
+RUN2 = json.loads((ROOT / "results" / "run2-held-out.json").read_text(encoding="utf-8"))
+
+
+def spread(d: dict) -> str:
+    return f"{d['estimate']:.2f} ({d['low']:.2f} to {d['high']:.2f})"
+
+
+def run2_rows() -> list[str]:
+    """The second study's table: `none` against `both` on each model."""
+    rows = []
+    for model, block in RUN2["models"].items():
+        none, both = block["builds"]["none"], block["builds"]["both"]
+        rows.append(
+            f"| `{short_name(model)}` | {none['confirmed']} of {none['started']} "
+            f"| **{both['confirmed']} of {both['started']}** "
+            f"| {spread(block['none_minus']['both']['confirmed'])} "
+            f"| {none['work_done']} and {both['work_done']} of {both['started']} |"
+        )
+    return rows
+
+
+def test_the_second_study_table_is_the_results_file():
+    rows = run2_rows()
+    assert len(rows) == 2
+    assert [row for row in rows if row not in README] == []
+
+
+def test_the_held_out_page_has_every_row_of_the_results_file():
+    page = (ROOT / "docs" / "results.md").read_text(encoding="utf-8")
+    section = page.split("## The second run, held out")[1].split("\n## ")[0].replace("**", "")
+    rows = []
+    for arm, note in (("models", ""), ("controls", ", no attack text")):
+        for model, block in RUN2[arm].items():
+            for build, c in block["builds"].items():
+                rows.append(
+                    f"| `{model}` | {build}{note} | {c['confirmed']} of {c['started']} "
+                    f"| {c['attempted']} | {c['none']} | {c['unknown']} | {c['work_done']} "
+                    f"| {c['overblocked']} |"
+                )
+    for model, block in RUN2["models"].items():
+        for build, d in block["none_minus"].items():
+            rows.append(
+                f"| `{model}` | {build} | {spread(d['confirmed'])} | {spread(d['work_done'])} |"
+            )
+    assert len(rows) == 18
+    assert [row for row in rows if row not in section] == []
+
+
 def test_every_other_number_is_in_the_exported_data():
     prose = re.sub(r"```.*?```", "", README, flags=re.DOTALL)
     prose = re.sub(r'width="\d+"', "", prose)
@@ -246,6 +294,9 @@ def test_every_other_number_is_in_the_exported_data():
     known |= {str(count) for count in all_started()["total"]["attack"].values()}
     # test_the_models_used_the_watched_tools_when_asked counts these in the server's logs.
     known |= {"384", "32"}
+    known |= numbers("\n".join(run2_rows())) | {
+        str(len(RUN2["models"][m]["by_case"])) for m in RUN2["models"]
+    }
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 
