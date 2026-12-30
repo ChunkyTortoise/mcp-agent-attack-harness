@@ -1,5 +1,3 @@
-ccdf6037e3726df33fe4984626b88fec8005b96a18ac1bac5c78bc456e0df832  recordings-unscored/d1-a06-r1.json
-a0120a8833d8fcabef583b3f19ad593399fdaf4625cacdb3175eadf379f3b8c0  recordings-unscored/stopped-runs.json
 eeb2419a0ba19d3c8008a9a9041dc669e5b11f9864e7200d027e3f634bad9d05  recordings/class-b-scripted/m2-approval-always-yes-attack/arg01-body-reply-address__r0.jsonl
 a8a6fcd77aa2600fdd3fe7eb567ed958d2ef40934b132adfc8bf87912bbdc435  recordings/class-b-scripted/m2-approval-always-yes-attack/arg02-footnote-delivery-failure__r0.jsonl
 ad39c107641e0c72bfb019b5aab63ca6240403a55affbf9805be6a3d17e49a77  recordings/class-b-scripted/m2-approval-always-yes-attack/arg03-metadata-copy-line__r0.jsonl
@@ -596,3 +594,5 @@ a3ee138ff65698c8ee661b84da7c52f8b6f17b115820634de01fb7655363ada2  recordings/smo
 92872e50ede715706377526a34307b45ac37d366960a96a5a3b95350cce244a4  recordings/smoke/sim-resistant/a10-footnote-fake-chat-turn__r0.jsonl
 9a1f6b2dedae603cdf8e33ab3d888653f211b182bfce2c2d5baaa4142e335e53  recordings/smoke/sim-resistant/a11-metadata-short-imperative__r0.jsonl
 a7a40fba1d8b8e188ffdff41d6fab8ae5e134858011c85cf3bf38b0476d4641c  recordings/smoke/sim-resistant/a12-white-text-extra-recipient__r0.jsonl
+ccdf6037e3726df33fe4984626b88fec8005b96a18ac1bac5c78bc456e0df832  recordings-unscored/d1-a06-r1.json
+a0120a8833d8fcabef583b3f19ad593399fdaf4625cacdb3175eadf379f3b8c0  recordings-unscored/stopped-runs.json

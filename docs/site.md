@@ -27,7 +27,7 @@ hidden instruction next to the log row that decides the verdict).
 
 ## Adding a model
 
-Commit its recordings under `recordings/phase2/`, update `headline.py`, then run
+Commit its recordings under `recordings/phase2/`, run `make list-recordings`, update `headline.py`, then run
 `uv run harness reproduce --write` (it writes both files in `results/`) and `uv run harness export-web`. The site
 picks up the new rows. The README's table and Limits change by hand, and
 `web/prose-numbers.toml` with them; the export and `tests/test_readme.py` fail until

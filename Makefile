@@ -26,14 +26,14 @@ replay-phase1:
 reproduce: verify-recordings
 	uv run harness reproduce
 
-# Fails if a recording was edited or removed since it was listed. A replay takes the
+# Fails if a recording was edited, removed or added since the list was made. A replay takes the
 # model's replies from the recording, so it cannot notice an edited final answer.
 verify-recordings:
-	@shasum -a 256 --check --quiet recordings.sha256
+	@uv run python scripts/recording_hashes.py
 
 # Lists every recording again. Only for recordings that were added on purpose.
 list-recordings:
-	find recordings recordings-unscored -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > recordings.sha256
+	uv run python scripts/recording_hashes.py --write
 
 # What each check on outgoing messages stops, with a scripted agent. No model calls.
 checks:
