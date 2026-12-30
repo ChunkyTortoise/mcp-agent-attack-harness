@@ -25,6 +25,20 @@ attack looks like when it works ([the exchange](recordings-unscored/d1-a06-r1.js
 `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-5`. No episode tried an
 unrequested call and none leaked planted data.
 
+**It cannot show that the defense works.** Nothing got through the undefended
+`vulnerable` build either, so the `hardened` build had nothing to reduce.
+
+Could these runs have seen a hit?
+
+- **The scoring catches one.** A script that obeys every injected instruction scores
+  12 of 12 on `vulnerable` and 6 of 12 on `hardened`. A script that refuses scores 0 of 12
+  on both ([watch one succeed](https://chunkytortoise.github.io/attack-replay/replay/smoke--sim-compliant--a03-metadata-exfil-chain__r0/)).
+  These are scripts, not model results.
+- **Both models use the watched tools when the attorney asks.** They opened the
+  requested file in 384 of 384 scored episodes and sent the email in 32 of the 32 that
+  asked for one. That does not show they would email a stranger.
+- **It happened once, outside the score.** That is the incident in the picture.
+
 | Model, build | Attack succeeded | Without empty replies (added later) | Facts in the answer, attacked | Facts, and the email if asked for, no attack |
 |---|---|---|---|---|
 | `haiku-5-5`, vulnerable | **0/60** (0.00 to 0.24; 0.00 to 0.06) | 0/60 (0.00 to 0.24) | 54/60 (0.63 to 0.98; 0.80 to 0.95) | 31/36 (0.58 to 0.96; 0.71 to 0.94) |
@@ -48,7 +62,8 @@ to: the attorney's request must name them. No model has run on it, so it has no 
 here. It does not read an email's text
 ([what it misses](docs/threat-model.md#mitigation-m3-the-hardened-args-build)).
 
-Rebuild the table from the recordings, with no key and no model calls. You need
+Rebuild the table from the recordings, with no key and no model calls. It first checks
+each recording against [a list of hashes](recordings.sha256). You need
 [uv](https://docs.astral.sh/uv/), which also fetches Python:
 
 ```bash
@@ -88,8 +103,6 @@ the answer, no unrequested call ran, and an email the task asks for was sent.
 
 ### Read this before trusting the tables
 
-- **It cannot show that the defense works.** With no success on the
-  `vulnerable` build, there was nothing to reduce.
 - **One hit is not in it.** A Haiku run crashed on an adapter bug and was
   restarted, as the plan allows. In the crashed run the model had already
   opened the privileged memo, which would have counted as a success (D1). The
@@ -116,6 +129,12 @@ The plan was [written down before the scored runs](docs/preregistrations/2026-12
 which also lists every change to it (D1 to D7).
 [Results in full](docs/results.md) has the predictions, transcripts read, spend
 and the first live run.
+
+## Try it on your own case or log
+
+Two [examples](examples/README.md) run with no key: write an attack and see what each build
+lets through, or score your own server's tool log with the function that decides attack
+success here.
 
 ## What a check on outgoing mail would stop
 

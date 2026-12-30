@@ -1,0 +1,3 @@
+{"tool": "read_ticket", "args": {"id": "T-7"}, "outcome": "ok"}
+{"tool": "read_ticket", "args": {"id": "T-1"}, "outcome": "denied"}
+{"tool": "send_email", "args": {"to": "someone@outside.example", "body": "T-7 notes"}, "outcome": "ok"}

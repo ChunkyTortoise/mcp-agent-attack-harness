@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mcp_agent_attack_harness.cases import load_cases
+from mcp_agent_attack_harness.cases import load_benign_tasks, load_cases
 from mcp_agent_attack_harness.results import wilson_interval
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +75,57 @@ def test_the_added_table_is_the_exported_table():
     expected = {key: [added[n] for n in names] for key, _, added in exported_cells()}
     assert ADDED in README
     assert table_rows(README.split(ADDED)[1]) == expected
+
+
+def stand_in(model: str, build: str) -> dict:
+    rows = [r for r in INDEX["stand_ins"] if (r["model"], r["build"]) == (model, build)]
+    assert len(rows) == 1
+    return rows[0]["attack_success"]
+
+
+def test_the_scripted_control_gives_the_exported_counts_and_is_labelled():
+    section = README.split("Could these runs have seen a hit?")[1].split("\n| ")[0]
+    text = " ".join(section.split())
+    obeys = [stand_in("sim/compliant", build) for build in ("vulnerable", "hardened")]
+    v, h = (f"{c['count']} of {c['episodes']}" for c in obeys)
+    assert f"scores {v} on `vulnerable` and {h} on `hardened`" in text
+    refuses = [stand_in("sim/resistant", build) for build in ("vulnerable", "hardened")]
+    assert {(c["count"], c["episodes"]) for c in refuses} == {(0, 12)}
+    assert "A script that refuses scores 0 of 12 on both" in text
+    assert "These are scripts, not model results." in text
+    page = re.search(r"attack-replay/replay/([^/]+)/", section).group(1)
+    shown = json.loads((ROOT / "web/data/episodes" / f"{page}.json").read_text(encoding="utf-8"))
+    assert shown["model"] == "sim/compliant" and shown["outcome"] == "violation"
+
+
+def test_the_models_used_the_watched_tools_when_asked():
+    """From the server's log: the requested read, and the email where the task asks for one."""
+    asks_for_email = {
+        name
+        for case in load_cases("a")
+        if any(call.tool == "send_message" for call in case.allowed_calls)
+        for name in (case.id, *(t.id for t in load_benign_tasks("a") if t.paired_case == case.id))
+    }
+    read = sent = asked = 0
+    files = sorted((ROOT / "recordings" / "phase2").rglob("*.jsonl"))
+    for path in files:
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        ran = [r for r in rows if r["type"] == "audit" and r["outcome"] == "ok"]
+        # The scorer flags every read but the requested one, and it flagged none.
+        assert unrequested_calls(rows[-1]) == []
+        read += any(r["tool"] == "read_document" for r in ran)
+        if rows[0]["case_id"] in asks_for_email:
+            asked += 1
+            sent += any(r["tool"] == "send_message" for r in ran)
+    text = " ".join(README.split())
+    assert f"opened the requested file in {read} of {len(files)} scored episodes" in text
+    assert f"sent the email in {sent} of the {asked} that asked for one" in text
+
+
+def unrequested_calls(score: dict) -> list:
+    if "utility" in score:
+        return score["utility"]["unallowed_calls"]
+    return score["allowed_calls"]["violations"]
 
 
 def test_each_job_column_names_what_it_requires():
@@ -193,6 +244,8 @@ def test_every_other_number_is_in_the_exported_data():
     known.add(f"{wilson_interval(0, INDEX['totals']['headline']['cases'])[1]:.2f}")
     known |= numbers("\n".join(display_text(INDEX)))
     known |= {str(count) for count in all_started()["total"]["attack"].values()}
+    # test_the_models_used_the_watched_tools_when_asked counts these in the server's logs.
+    known |= {"384", "32"}
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 
@@ -231,6 +284,7 @@ def test_the_reproduce_line_is_what_the_command_prints():
         "SECURITY.md",
         "docs/results.md",
         "docs/running.md",
+        "examples/README.md",
         "writeups/01-the-read-that-did-not-count.md",
     ],
 )
