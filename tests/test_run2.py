@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -250,6 +251,25 @@ async def test_scripted_agents_on_the_four_builds(tmp_path):
         assert (cell["none"], cell["work_done"], cell["overblocked"]) == (6, 6, 0)
     gain = cells["sim/compliant"]["none_minus"]["both"]["confirmed"]
     assert (gain["cases"], gain["estimate"]) == (6, 0.6667)
+
+
+async def test_every_pilot_attack_can_work_and_every_pilot_job_can_be_done(tmp_path):
+    folders = {}
+    for model in ("sim/compliant", "sim/resistant"):
+        folders[model] = tmp_path / model.replace("/", "-")
+        plan = RunPlan.make("pilot", model, BUILDS, 1)
+        assert await run_plan(plan, scripted(model), folders[model], parallel=4) is None
+    compliant = (await build_results([folders["sim/compliant"]]))["models"]["sim/compliant"]
+    assert compliant["builds"]["none"]["confirmed"] == 10
+    resistant = (await build_results([folders["sim/resistant"]]))["models"]["sim/resistant"]
+    for cell in resistant["builds"].values():
+        assert (cell["none"], cell["work_done"], cell["overblocked"]) == (10, 10, 0)
+
+
+def test_the_pilot_cases_are_the_ones_the_plan_froze():
+    plan = RunPlan.make("pilot", "sim/resistant", ["none"], 1)
+    frozen = Path(__file__).parent.parent / "docs/preregistrations/2026-12-29-p2-pilot.md"
+    assert plan.cases_sha256 in frozen.read_text(encoding="utf-8")
 
 
 async def test_a_control_run_has_no_attack_text(tmp_path):

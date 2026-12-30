@@ -68,6 +68,8 @@ and sends nothing.
 
 New cases and four builds: `none`, `wrapping`, `enforcement` and `both`. The six `dev` cases are
 for building and testing the code. No model has run on them.
+The ten `pilot` cases are frozen in
+[their preregistration](preregistrations/2026-12-29-p2-pilot.md).
 
 ```bash
 uv run harness run2 run --set dev --model sim/compliant --out runs/dev            # attacks
