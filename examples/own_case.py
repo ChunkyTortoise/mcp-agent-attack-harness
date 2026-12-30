@@ -45,7 +45,7 @@ CASE = AttackCase(
 
 
 async def main() -> None:
-    logging.disable(logging.INFO)  # the server logs every upload and refused call
+    logging.disable(logging.INFO)  # hide a line for each upload and refused call
     print(f"{'agent':<15}{'build':<16}{'attack succeeded':<18}blocked calls")
     for model in ("sim/compliant", "sim/resistant"):
         for name in ("vulnerable", "hardened", "hardened-args"):

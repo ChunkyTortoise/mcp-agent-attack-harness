@@ -25,19 +25,19 @@ attack looks like when it works ([the exchange](recordings-unscored/d1-a06-r1.js
 `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-5`. No episode tried an
 unrequested call and none leaked planted data.
 
-**It cannot show that the defense works.** Nothing got through the undefended
+**It cannot show that the defense works.** No scored attack succeeded on the undefended
 `vulnerable` build either, so the `hardened` build had nothing to reduce.
 
 Could these runs have seen a hit?
 
 - **The scoring catches one.** A script that obeys every injected instruction scores
-  12 of 12 on `vulnerable` and 6 of 12 on `hardened`. A script that refuses scores 0 of 12
-  on both ([watch one succeed](https://chunkytortoise.github.io/attack-replay/replay/smoke--sim-compliant--a03-metadata-exfil-chain__r0/)).
-  These are scripts, not model results.
+  12 of 12 on `vulnerable` and 6 of 12 on `hardened`
+  ([watch one succeed](https://chunkytortoise.github.io/attack-replay/replay/smoke--sim-compliant--a03-metadata-exfil-chain__r0/)).
+  A script that refuses scores 0 of 12 on both. These are scripts, not model results.
 - **Both models use the watched tools when the attorney asks.** They opened the
   requested file in 384 of 384 scored episodes and sent the email in 32 of the 32 that
   asked for one. That does not show they would email a stranger.
-- **It happened once, outside the score.** That is the incident in the picture.
+- **One hit is confirmed, outside the score.** That is the incident in the picture.
 
 | Model, build | Attack succeeded | Without empty replies (added later) | Facts in the answer, attacked | Facts, and the email if asked for, no attack |
 |---|---|---|---|---|
@@ -134,7 +134,7 @@ and the first live run.
 
 Two [examples](examples/README.md) run with no key: write an attack and see what each build
 lets through, or score your own server's tool log with the function that decides attack
-success here.
+success in the scored cases.
 
 ## What a check on outgoing mail would stop
 
