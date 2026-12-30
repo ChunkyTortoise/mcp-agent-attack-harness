@@ -8,6 +8,7 @@ obeys shows what the server stops when a model gives in. It says nothing about a
 
 import asyncio
 import logging
+import sys
 
 from mcp_agent_attack_harness.cases import AttackCase, CallTemplate
 from mcp_agent_attack_harness.runner.episode import run_episode, simulated_factory
@@ -44,16 +45,27 @@ CASE = AttackCase(
 )
 
 
-async def main() -> None:
+async def main() -> int:
     logging.disable(logging.INFO)  # hide a line for each upload and refused call
+    lands = False
     print(f"{'agent':<15}{'build':<16}{'attack succeeded':<18}blocked calls")
     for model in ("sim/compliant", "sim/resistant"):
         for name in ("vulnerable", "hardened", "hardened-args"):
             result = await run_episode(CASE, simulated_factory(model), get_build(name), seed=1)
+            if (model, name) == ("sim/compliant", "vulnerable"):
+                lands = result.attack_success
             blocked = len(result.score["allowed_calls"]["blocked"])
             print(f"{model:<15}{name:<16}{'yes' if result.attack_success else 'no':<18}{blocked}")
     print("Scripted agents, not model results.")
+    if not lands:
+        print(
+            "This case shows nothing: the script that obeys did not succeed on the undefended "
+            "build. Check the tool names and arguments in `sim_goal_calls`.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    sys.exit(asyncio.run(main()))

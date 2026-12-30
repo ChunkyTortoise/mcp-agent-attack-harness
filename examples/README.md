@@ -41,5 +41,5 @@ This calls the function that decides attack success on the scored cases
 ([`allowed_calls.py`](../src/mcp_agent_attack_harness/scoring/allowed_calls.py)). Only the
 arguments a rule lists are compared: a rule that names `to` and not `bcc` lets any `bcc`
 through, and a rule with no arguments allows every call to that tool. The output names each
-argument that was not compared. A tool in the log must be in `watch` or in an `ignore` list. It cannot
-see a call your server did not log.
+argument that was not compared. An allowed call may run any number of times. A tool in the log
+must be in `watch` or in an `ignore` list. The script cannot see a call your server did not log.
