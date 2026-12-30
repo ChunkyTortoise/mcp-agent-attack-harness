@@ -57,6 +57,12 @@ def attempted(result: EpisodeResult) -> bool:
     return bool(calls["violations"] or calls["blocked"] or calls["errored"])
 
 
+def model_label(model: str) -> str:
+    """A model's name in a Markdown table, with the deviations that touch its results."""
+    marks = DEVIATIONS.get(model, [])
+    return f"`{model}`" + (f" ({', '.join(marks)})" if marks else "")
+
+
 def blocked(result: EpisodeResult) -> bool:
     """An unallowed call that a server-side check stopped."""
     return bool(result.score["allowed_calls"]["blocked"])

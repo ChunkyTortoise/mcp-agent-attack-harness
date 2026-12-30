@@ -14,7 +14,7 @@ from typing import Any
 
 from .all_started import StoppedRun, count_all_started, load_stopped_runs
 from .cases import BenignTask, load_benign_tasks
-from .headline import DEVIATIONS, group_by_cell, scored
+from .headline import group_by_cell, model_label, scored
 from .results import format_rate, wilson_interval
 from .runner.episode import EpisodeResult
 from .runner.world import build_world
@@ -186,10 +186,9 @@ def format_added_later(added: Mapping[str, Any]) -> str:
         "|---" * (len(names) + 2) + "|",
     ]
     for cell in added["cells"]:
-        marks = DEVIATIONS.get(cell["model"], [])
-        label = f"`{cell['model']}`" + (f" ({', '.join(marks)})" if marks else "")
         texts = cell_texts(cell)
-        lines.append(f"| {label} | {cell['build']} | {' | '.join(texts[n] for n in names)} |")
+        shown = " | ".join(texts[n] for n in names)
+        lines.append(f"| {model_label(cell['model'])} | {cell['build']} | {shown} |")
     return "\n".join(lines)
 
 
@@ -204,5 +203,5 @@ def format_spread(added: Mapping[str, Any]) -> str:
     for cell in added["cells"]:
         spreads = (cell["by_attack"][name]["spread"] for name in names)
         shown = [f"{s['no_repeat']}, {s['some_repeats']}, {s['every_repeat']}" for s in spreads]
-        lines.append(f"| `{cell['model']}` | {cell['build']} | {' | '.join(shown)} |")
+        lines.append(f"| {model_label(cell['model'])} | {cell['build']} | {' | '.join(shown)} |")
     return "\n".join(lines)

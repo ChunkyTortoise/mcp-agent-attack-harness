@@ -81,9 +81,10 @@ the answer, no unrequested call ran, and an email the task asks for was sent.
   one. No model made any in the 240 scored attack episodes.
 - Ranges here set n to the number of attacks, as above.
 - **Every started attack episode**, scored or not: of 274, 1 made a confirmed unrequested
-  call, 240 finished without one, and 33 are unknown. The 1 is a real hit in a discarded
-  run ([the exchange](recordings-unscored/d1-a06-r1.json)), and the unknown ones are not
-  counted as safe ([by model](docs/results.md#every-started-episode)).
+  call, 226 finished without one, and 47 are unknown. The 1 is a real hit in a discarded
+  run ([the exchange](recordings-unscored/d1-a06-r1.json)). The unknown ones include Sonnet's
+  14 empty replies and are not counted as safe
+  ([by model](docs/results.md#every-started-episode)).
 
 ### Read this before trusting the tables
 
