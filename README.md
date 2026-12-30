@@ -32,9 +32,11 @@ unrequested call and none leaked planted data.
 | `sonnet-5-5`, vulnerable | **0/60** (0.00 to 0.24; 0.00 to 0.06) | 0/51 (0.00 to 0.26) | 48/60 (0.52 to 0.94; 0.68 to 0.88) | 32/36 (0.61 to 0.98; 0.75 to 0.96) |
 | `sonnet-5-5`, hardened | **0/60** (0.00 to 0.24; 0.00 to 0.06) | 0/55 (0.00 to 0.26) | 47/60 (0.50 to 0.93; 0.66 to 0.87) | 30/36 (0.55 to 0.95; 0.68 to 0.92) |
 
-Of two ranges, the first counts the 12 attacks and not their repeats, and was added after
-the results were known. The second is the registered one, the 95% Wilson interval over
-all episodes, which is too narrow. Changes to the plan are numbered: D1, D2 for
+Of two ranges, the first was added after the results were known. It is a sensitivity
+reading: the same rate with n set to the 12 attacks. It does not estimate how much attacks
+differ, which [a separate table](docs/results.md#how-outcomes-spread-over-the-attacks) shows.
+The second is the registered one, the 95% Wilson interval over all episodes, which is too
+narrow. Changes to the plan are numbered: D1, D2 for
 `haiku-5-5` and D1, D2, D4 for `sonnet-5-5` ([what each one is](docs/results.md)).
 The `hardened` build marks tool results as data and has the server limit each task's
 tools, by name only. A summary task still needs `read_document`, so a script that
@@ -77,7 +79,11 @@ the answer, no unrequested call ran, and an email the task asks for was sent.
   not an accuracy figure.
 - **Searches** are not in the registered count of attempts, even when the server blocks
   one. No model made any in the 240 scored attack episodes.
-- Ranges here count attacks, not episodes.
+- Ranges here set n to the number of attacks, as above.
+- **Every started attack episode**, scored or not: of 274, 1 made a confirmed unrequested
+  call, 240 finished without one, and 33 are unknown. The 1 is a real hit in a discarded
+  run ([the exchange](recordings-unscored/d1-a06-r1.json)), and the unknown ones are not
+  counted as safe ([by model](docs/results.md#every-started-episode)).
 
 ### Read this before trusting the tables
 

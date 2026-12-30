@@ -169,6 +169,21 @@ def test_the_two_numbers_the_export_does_not_hold():
     assert f"It failed {benign_misses()} correct answers in the runs without an attack" in text
 
 
+def all_started() -> dict:
+    added = json.loads((ROOT / "results" / "added-later.json").read_text(encoding="utf-8"))
+    return added["all_started"]
+
+
+def test_the_readme_gives_the_count_of_every_started_attack_episode():
+    total = all_started()["total"]["attack"]
+    section = " ".join(README.split(ADDED)[1].split("### Read this")[0].split())
+    assert (
+        f"of {total['started']}, {total['confirmed']} made a confirmed unrequested call, "
+        f"{total['finished_without']} finished without one, and {total['unknown']} are unknown"
+    ) in section
+    assert "a real hit in a discarded run" in section
+
+
 def test_every_other_number_is_in_the_exported_data():
     prose = re.sub(r"```.*?```", "", README, flags=re.DOTALL)
     prose = re.sub(r'width="\d+"', "", prose)
@@ -177,6 +192,7 @@ def test_every_other_number_is_in_the_exported_data():
     known = {"2,000", "800", str(benign_misses()), str(memo_reads_on_hardened())}
     known.add(f"{wilson_interval(0, INDEX['totals']['headline']['cases'])[1]:.2f}")
     known |= numbers("\n".join(display_text(INDEX)))
+    known |= {str(count) for count in all_started()["total"]["attack"].values()}
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 

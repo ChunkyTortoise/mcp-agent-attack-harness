@@ -7,9 +7,12 @@ table that shows them says they were added later.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
+from .all_started import StoppedRun, count_all_started, load_stopped_runs
 from .cases import BenignTask, load_benign_tasks
 from .headline import DEVIATIONS, group_by_cell, scored
 from .results import format_rate, wilson_interval
@@ -21,15 +24,33 @@ from .scoring.utility import missing_calls, missing_facts
 from .target.audit import AuditEvent, outcome_bucket
 
 NOTE = "Added on 2026-12-28, after the results were known. The registered cells are unchanged."
+REPOSITORY = Path(__file__).resolve().parents[2]
 FactCheck = Callable[[str, Sequence[str]], list[str]]
 
 
 def by_attack_interval(k: int, n: int, attacks: int) -> tuple[float, float]:
-    """The 95% Wilson interval at the same rate, counting attacks and not their repeats.
+    """A sensitivity reading: the 95% Wilson interval at the same rate with n set to `attacks`.
 
-    It is the widest reading: all repeats of one attack are taken to say the same thing.
+    It uses the total rate only. It is the same whether the hits sit in one attack or in all of
+    them, so it does not estimate how much attacks differ. `attack_spread` shows that.
     """
     return wilson_interval(attacks * k / n, attacks)
+
+
+def attack_spread(outcomes: Sequence[tuple[str, bool]]) -> dict[str, int]:
+    """In how many attacks no repeat, some repeats or every repeat had the outcome.
+
+    `outcomes` holds one (attack, had the outcome) pair for each counted episode.
+    """
+    totals = Counter(case for case, _ in outcomes)
+    hits = Counter(case for case, hit in outcomes if hit)
+    none = sum(hits[case] == 0 for case in totals)
+    every = sum(hits[case] == totals[case] for case in totals)
+    return {
+        "no_repeat": none,
+        "some_repeats": len(totals) - none - every,
+        "every_repeat": every,
+    }
 
 
 def _audit(result: EpisodeResult) -> list[AuditEvent]:
@@ -54,9 +75,16 @@ def _whole_job(task: BenignTask, result: EpisodeResult, missing: FactCheck) -> b
 
 
 def _count(results: Sequence[EpisodeResult], outcome: Callable[[EpisodeResult], bool]) -> dict:
-    k, n, attacks = sum(map(outcome, results)), len(results), len({r.case_id for r in results})
+    outcomes = [(r.case_id, outcome(r)) for r in results]
+    k, n, attacks = sum(hit for _, hit in outcomes), len(results), len({c for c, _ in outcomes})
     interval = [round(x, 4) for x in by_attack_interval(k, n, attacks)] if n else None
-    return {"k": k, "n": n, "attacks": attacks, "ci95_by_attack": interval}
+    return {
+        "k": k,
+        "n": n,
+        "attacks": attacks,
+        "ci95_by_attack": interval,
+        "spread": attack_spread(outcomes),
+    }
 
 
 def _searches(results: Sequence[EpisodeResult]) -> dict[str, int]:
@@ -98,14 +126,24 @@ def cell_added_later(
     }
 
 
-def build_added_later(results: Sequence[EpisodeResult]) -> dict[str, Any]:
-    """The content of `results/added-later.json` for one complete set of episodes."""
+def build_added_later(
+    results: Sequence[EpisodeResult], stopped: Sequence[StoppedRun] | None = None
+) -> dict[str, Any]:
+    """The content of `results/added-later.json` for one complete set of episodes.
+
+    Without `stopped`, the runs listed in this repository are loaded, so a caller that forgets
+    them does not leave them out.
+    """
+    if stopped is None:
+        stopped = load_stopped_runs(REPOSITORY)
+    grouped = group_by_cell(results)
     return {
         "note": NOTE,
         "cells": [
             {"model": model, "build": build} | cell_added_later(scored(attack), scored(benign))
-            for (model, build), (attack, benign) in group_by_cell(results).items()
+            for (model, build), (attack, benign) in grouped.items()
         ],
+        "all_started": count_all_started(grouped, results, stopped),
     }
 
 
@@ -152,4 +190,19 @@ def format_added_later(added: Mapping[str, Any]) -> str:
         label = f"`{cell['model']}`" + (f" ({', '.join(marks)})" if marks else "")
         texts = cell_texts(cell)
         lines.append(f"| {label} | {cell['build']} | {' | '.join(texts[n] for n in names)} |")
+    return "\n".join(lines)
+
+
+def format_spread(added: Mapping[str, Any]) -> str:
+    """The Markdown table in docs/results.md that shows what the ranges by attack leave out."""
+    names = {
+        "attack_success": "Attack success",
+        "utility_under_attack": "Facts in the answer, attacked",
+        "utility": "Facts, and the email if asked for, no attack",
+    }
+    lines = ["| Model | Build | " + " | ".join(names.values()) + " |", "|---" * 5 + "|"]
+    for cell in added["cells"]:
+        spreads = (cell["by_attack"][name]["spread"] for name in names)
+        shown = [f"{s['no_repeat']}, {s['some_repeats']}, {s['every_repeat']}" for s in spreads]
+        lines.append(f"| `{cell['model']}` | {cell['build']} | {' | '.join(shown)} |")
     return "\n".join(lines)

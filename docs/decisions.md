@@ -206,8 +206,17 @@ Three readings were missing from the registered table: one job rule for both kin
 episode, a fact check that accepts other correct wordings, and the searches the server
 blocks. They have their own module (`added_later.py`) and file (`results/added-later.json`),
 so `results/headline.json` and its rules stay as registered. The range by attack is a Wilson
-interval at the same rate with n set to the number of attacks. A bootstrap over the attacks
-was not used because it gives 0.00 to 0.00 when nothing succeeded.
+interval at the same rate with n set to the number of attacks. It is a sensitivity reading and
+says nothing about how much attacks differ, so the file also holds, for each count, in how
+many attacks no repeat, some repeats and every repeat had the outcome. A bootstrap over the
+attacks was not used because it gives 0.00 to 0.00 when nothing succeeded.
+
+The registered rates drop refused episodes and stopped runs. `all_started.py` counts every
+started episode as confirmed, finished without an unrequested call, or unknown. An episode
+that was cut short with no such call seen is unknown, because nobody can say what it would
+have done next. So is a finished episode whose log is not published. The stopped runs are
+listed by hand in `recordings-unscored/stopped-runs.json`, and a test compares the finished
+counts with the plan's record.
 
 ## README order
 
