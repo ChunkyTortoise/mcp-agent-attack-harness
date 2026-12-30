@@ -1,4 +1,4 @@
-.PHONY: check test smoke replay-phase1 reproduce checks lint web-check
+.PHONY: check test smoke replay-phase1 reproduce verify-recordings list-recordings checks lint web-check
 
 # The Python steps of .github/workflows/ci.yml, in the same order. CI also runs web-check.
 # Needs gitleaks on PATH. No model calls, no network.
@@ -7,7 +7,7 @@ check:
 	uv run ruff format --check .
 	uv run pytest -q
 	uv run harness replay recordings/smoke
-	uv run harness reproduce
+	$(MAKE) reproduce
 	gitleaks git --redact --no-banner .
 
 test:
@@ -23,8 +23,17 @@ replay-phase1:
 
 # Rebuilds the preregistration 1 table from recordings/phase2 and fails if any cell of
 # results/headline.json differs. No model calls, no network.
-reproduce:
+reproduce: verify-recordings
 	uv run harness reproduce
+
+# Fails if a recording was edited, removed or added since the list was made. A replay takes the
+# model's replies from the recording, so it cannot notice an edited final answer.
+verify-recordings:
+	@uv run python scripts/recording_hashes.py
+
+# Lists every recording again. Only for recordings that were added on purpose.
+list-recordings:
+	uv run python scripts/recording_hashes.py --write
 
 # What each check on outgoing messages stops, with a scripted agent. No model calls.
 checks:
