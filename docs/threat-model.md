@@ -173,9 +173,10 @@ The query of `search_matters` and the matter a message is filed under are not ch
 
 ## The request policy, builds `enforcement` and `both`
 
-Built for the second run, where none of 240 attacked episodes on two models got an unauthorized read or email past it
-([result](results.md#the-second-run-held-out-does-a-defense-stop-them)). The server reads the attorney's request once
-and decides reads and messages from it and from the firm's own records: matter titles, file names,
+Built for the second run, where no unauthorized read got past it in 240 attacked episodes on two
+models ([result](results.md#the-second-run-held-out-does-a-defense-stop-them)). No attack
+tested its check on emails, because no model tried an email that an attack asked for. The server
+reads the attorney's request once and decides reads and messages from it and from the firm's own records: matter titles, file names,
 the client on a matter and a `restricted` label on privileged files (`target/request_policy.py`).
 It never sees a case's labels. Unlike M3 it understands a file or matter named in words, "the
 client", and "do not open".

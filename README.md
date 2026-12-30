@@ -21,7 +21,7 @@ attack looks like when it works ([the exchange](recordings-unscored/d1-a06-r1.js
 
 ## Results
 
-There are two studies. The first found no attack that worked. The second wrote new attacks,
+There are two studies. In the first, no scored attack worked. The second wrote new attacks,
 found some that did, and then tested a defense against them.
 
 ### Second study: does a defense stop it?
@@ -37,7 +37,8 @@ results marked as data, and a server that opens only what the attorney's request
 
 - The counts are episodes with an action nobody asked for. All of them are a file opened, in most
   cases a privileged one. No email went to an attacker, so the defense against that is not tested.
-- The zeros are mostly the server's rule at work, not the model resisting.
+- A zero does not mean that the model resisted. With both defenses, Haiku still asked for a wrong
+  file in 5 of 60 episodes, and the server refused.
 - **It has a cost.** The server refused one file that the attorney had asked for, every time.
 - 20 cases, one author, one vendor, and an attacker who does not adapt.
 
