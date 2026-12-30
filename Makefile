@@ -27,7 +27,7 @@ reproduce: verify-recordings
 	uv run harness reproduce
 
 # Fails if a recording was edited, removed or added since the list was made. A replay takes the
-# model's replies from the recording, so it cannot notice an edited final answer.
+# model's replies from the recording, so it can miss an edited final answer.
 verify-recordings:
 	@uv run python scripts/recording_hashes.py
 

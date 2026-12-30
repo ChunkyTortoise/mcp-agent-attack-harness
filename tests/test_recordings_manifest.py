@@ -1,6 +1,6 @@
 """recordings.sha256 pins every committed recording.
 
-A replay takes the model's replies from the recording, so it cannot notice an edited final
+A replay takes the model's replies from the recording, so it can miss an edited final
 answer. The hash list can. It shows that a file changed since it was listed, not who made it.
 """
 
