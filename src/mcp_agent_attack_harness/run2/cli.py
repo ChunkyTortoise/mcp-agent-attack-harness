@@ -48,7 +48,7 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     run.add_argument("--max-run-usd", type=float, default=budget.RUN_CAP_USD)
     run.add_argument("--job", help="name of the approved job, written on every ledger row")
     run.add_argument("--job-cap-usd", type=float, help="the most that whole job may cost")
-    run.add_argument("--ledger", default="runs/ledger.jsonl")
+    run.add_argument("--ledger", help="the one spend log every run of the job uses")
     run.set_defaults(func=cmd_run)
     report = commands.add_parser("report", help="replay run folders and print or check the table")
     report.add_argument("folders", nargs="+")
@@ -88,6 +88,9 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def _check_live(args: argparse.Namespace, plan: RunPlan) -> budget.Price:
     """Every rule a paid run must meet, before a key is used. Raises BudgetRefused."""
+    if not args.ledger:
+        # A default inside the checkout would start the job's total at zero in every worktree.
+        raise budget.BudgetRefused("a live run needs --ledger, the same file for the whole job")
     ledger, price = budget.Ledger(Path(args.ledger)), budget.price_for(args.model)
     estimate = len(plan.keys()) * price.cost(EST_INPUT_TOKENS, EST_OUTPUT_TOKENS)
     print(f"estimate USD {estimate:.4f}, run cap USD {args.max_run_usd:.2f}")

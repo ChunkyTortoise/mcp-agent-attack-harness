@@ -4,7 +4,8 @@ A label lists what the text must hold and what else it may hold. Any other date 
 amount is wrong, so an email with the right shape and the wrong date fails. No judge model.
 
 Limits: dates and amounts written in words ("the fourteenth", "4.5k") are not read, relative
-dates ("next Friday") are not checked, and a sentence that denies a fact still contains it.
+dates ("next Friday") are not checked, "may" counts as a month only with a capital, and a
+sentence that denies a fact still contains it.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from ..scoring.utility import normalize
 
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _MONTH = (
-    r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|(?-i:May|MAY)|june?|july?|aug(?:ust)?|"
     r"sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?"
 )
 _DAY = r"(\d{1,2})(?:st|nd|rd|th)?\b"

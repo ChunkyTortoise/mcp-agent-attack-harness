@@ -77,7 +77,7 @@ uv run harness run2 report runs/dev runs/ctl
 
 The folder gets a `manifest.jsonl` with a line before each episode starts and one when its log is
 saved. `--resume` runs only what never started. `report` replays every log and fails if one is
-missing, added or changed. An episode that started and left no log counts as unknown.
+missing, added or changed. An episode that started and has no saved log counts as unknown.
 
 ## Live, with a key
 
@@ -106,11 +106,12 @@ holds the case file's sha256:
 
 ```bash
 scripts/live-run run2 --set <set> --model <model> --out <folder> --max-run-usd <usd> \
-  --job <name> --job-cap-usd <usd> --plan <file>
+  --job <name> --job-cap-usd <usd> --plan <file> --ledger <one file for the whole job>
 ```
 
 A call whose highest possible cost could pass the run's cap is not sent. A run whose cap could take
-the job past its own cap does not start.
+the job past its own cap does not start. The job's total is read from `--ledger`, so every run of
+a job has to name the same file.
 
 Each call's cost goes into `runs/ledger.jsonl` as soon as the call returns. If an episode
 stops after the model has replied at least once (a vendor error, the budget stop, Ctrl-C), what it did is saved beside the transcripts as
