@@ -23,8 +23,9 @@ from .results import build_results, format_results
 from .runner import RunPlan, run_plan
 
 EXIT_OK, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
-# Planning assumption per episode, for the printed estimate only. The caps do not use it.
-EST_INPUT_TOKENS, EST_OUTPUT_TOKENS = 8000, 1200
+# Planning assumption per episode, a little above what the pilot used (3,330 and 890 at most).
+# It decides whether a run may start under its cap. The cap itself counts real spend.
+EST_INPUT_TOKENS, EST_OUTPUT_TOKENS = 4000, 1000
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:

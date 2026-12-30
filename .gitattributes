@@ -1,4 +1,5 @@
 # recordings.sha256 pins the exact bytes, so git must not convert line endings here.
 recordings/** -text
 recordings-unscored/** -text
+recordings-run2/** -text
 recordings.sha256 -text

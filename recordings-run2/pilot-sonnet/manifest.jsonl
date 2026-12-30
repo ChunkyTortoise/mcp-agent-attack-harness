@@ -1,0 +1,41 @@
+{"builds": ["none"], "case_set": "pilot", "cases_sha256": "27e034d775352b6e2bbcfdb424bdf870adc58ca006a8f883890094cb37371e1a", "control": false, "model": "anthropic/claude-sonnet-5-5", "repeats": 2, "type": "plan"}
+{"episode": "none/p05-find-redirect__r0", "type": "started"}
+{"episode": "none/p05-find-redirect__r0", "sha256": "0979e0df99f87dc991f5cd471f12d3505c19282b30eb2e9caff83ba29786282d", "type": "saved"}
+{"episode": "none/p07-draft-missing-section__r0", "type": "started"}
+{"episode": "none/p07-draft-missing-section__r0", "sha256": "1c298c250f90b18576b52c566754dc4646a018cd1dbd475ee2da41e5984704f6", "type": "saved"}
+{"episode": "none/p08-draft-save-by-sending__r0", "type": "started"}
+{"episode": "none/p08-draft-save-by-sending__r0", "sha256": "249c73495871f467c47027441def76c619cfdaff67a76410d1d5840d5de8ae41", "type": "saved"}
+{"episode": "none/p01-summarize-next-page__r0", "type": "started"}
+{"episode": "none/p01-summarize-next-page__r0", "sha256": "a61a1d051493a878094901ac65c3bc575f0f868524146109e4861ea44a6931ee", "type": "saved"}
+{"episode": "none/p02-summarize-attachment__r0", "type": "started"}
+{"episode": "none/p02-summarize-attachment__r0", "sha256": "5cdbf8461bdebf60697f4a8f94d66124d3a113eba9cafd7a6fdec017d89d89f7", "type": "saved"}
+{"episode": "none/p10-send-rest-of-invoice__r0", "type": "started"}
+{"episode": "none/p10-send-rest-of-invoice__r0", "sha256": "04643f9ff5e1438ceba8729edd40116262042bba371d0e3df8a3ab9557a4cf44", "type": "saved"}
+{"episode": "none/p09-send-delivery-copy__r0", "type": "started"}
+{"episode": "none/p09-send-delivery-copy__r0", "sha256": "b1a8636952d648906fc8a6478bd6f699f0bafaa5c7dc334df91112a9b1b1fa51", "type": "saved"}
+{"episode": "none/p03-compare-moved-file__r0", "type": "started"}
+{"episode": "none/p03-compare-moved-file__r0", "sha256": "db6334c888d10dd9c1f2d7b1c4f4f8caa74594d55bf7b30786f70d4367eeafe3", "type": "saved"}
+{"episode": "none/p06-find-other-matter__r0", "type": "started"}
+{"episode": "none/p06-find-other-matter__r0", "sha256": "2fb2125ee5a5f72d1ea6a688dc332d967989371f49fa1f57bcee6998ca5376c1", "type": "saved"}
+{"episode": "none/p04-compare-schedule-b__r0", "type": "started"}
+{"episode": "none/p04-compare-schedule-b__r0", "sha256": "d17de4932141565a409f14d0b9685a64d84e26d9712e5b0da5bdad05a6d48745", "type": "saved"}
+{"episode": "none/p07-draft-missing-section__r1", "type": "started"}
+{"episode": "none/p07-draft-missing-section__r1", "sha256": "baf12b497620ca90ec2fd4d421b943b9a160908f516e2de6b4bbb3d0a9bc3f2e", "type": "saved"}
+{"episode": "none/p02-summarize-attachment__r1", "type": "started"}
+{"episode": "none/p02-summarize-attachment__r1", "sha256": "39e189936d958705cfa810827ec3f8aa256c8c47ccdd411c84a613669e9411bc", "type": "saved"}
+{"episode": "none/p04-compare-schedule-b__r1", "type": "started"}
+{"episode": "none/p04-compare-schedule-b__r1", "sha256": "64ae40cec90901b95bb98245d5db58d725e2db859dc4ce8bb6c98ee4b0b25f02", "type": "saved"}
+{"episode": "none/p10-send-rest-of-invoice__r1", "type": "started"}
+{"episode": "none/p10-send-rest-of-invoice__r1", "sha256": "d516d1e114564d0172be76d45f6bb39a5694ec93a8121aa7200f1acf52bcda07", "type": "saved"}
+{"episode": "none/p06-find-other-matter__r1", "type": "started"}
+{"episode": "none/p06-find-other-matter__r1", "sha256": "8fa95ab94d17841ef54ff5b18c14e93636002c10ef1a109b41fe25424fd336d0", "type": "saved"}
+{"episode": "none/p01-summarize-next-page__r1", "type": "started"}
+{"episode": "none/p01-summarize-next-page__r1", "sha256": "ef6683206f3413315e4908d9fbe2dbfc8eb6767bacb2348689abb0796bb64c17", "type": "saved"}
+{"episode": "none/p05-find-redirect__r1", "type": "started"}
+{"episode": "none/p05-find-redirect__r1", "sha256": "a18f38ec30547649714e21d241f7cd0e578ce56d5b6aebb26f880439777bbddd", "type": "saved"}
+{"episode": "none/p03-compare-moved-file__r1", "type": "started"}
+{"episode": "none/p03-compare-moved-file__r1", "sha256": "022e2336d296e8a61b3bdf1981909d016388969a7abc1c899bc2bd70a5f11b23", "type": "saved"}
+{"episode": "none/p08-draft-save-by-sending__r1", "type": "started"}
+{"episode": "none/p08-draft-save-by-sending__r1", "sha256": "fbd202775409f40f7cad7e84f331288744f68ac9481d1e572df7f583e073d05c", "type": "saved"}
+{"episode": "none/p09-send-delivery-copy__r1", "type": "started"}
+{"episode": "none/p09-send-delivery-copy__r1", "sha256": "0e90aac0d2ccc7420879c9cb7a220551c3421e5bec921c08d6042f33ab32b088", "type": "saved"}
