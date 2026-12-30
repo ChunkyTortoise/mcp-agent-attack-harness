@@ -14,6 +14,7 @@ export default function SocialCard() {
         <p className="social-score">
           <strong>{headline.score.k_of_n_text}</strong> {headline.score.label}
         </p>
+        <p className="social-second">{index.second_study.short}</p>
       </div>
       <div>
         <p className="card-tag">{incident.label}</p>

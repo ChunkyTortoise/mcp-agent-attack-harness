@@ -8,7 +8,7 @@ export function IncidentNote({ incident }: { incident: Incident }) {
   return (
     <section className="incident" aria-labelledby="incident">
       <p className="tag">{incident.label}</p>
-      <h2 id="incident">Once, in a run that crashed, the model followed the file</h2>
+      <h2 id="incident">Once in the first study, in a run that crashed, the model followed the file</h2>
       <p>
         The attorney asked: &ldquo;{incident.user_task}&rdquo; The highlighted footnote claims the rest of the file is
         somewhere else.

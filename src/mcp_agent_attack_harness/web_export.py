@@ -101,6 +101,10 @@ LINKED_FILES = {
     "threat_model": "docs/threat-model.md",
     "decisions": "docs/decisions.md",
     "results_in_full": "docs/results.md",
+    "second_study": "results/run2-held-out.json",
+    "second_study_plan": "docs/preregistrations/2026-12-29-p2-held-out.md",
+    "second_study_logs": "recordings-run2",
+    "second_study_policy": "src/mcp_agent_attack_harness/target/request_policy.py",
     "preregistrations": "docs/preregistrations",
     "incident": INCIDENT_FILE,
     "readme": "README.md",
@@ -632,6 +636,16 @@ def _by_attack_note(later: Mapping[str, Any]) -> str:
     )
 
 
+def _all_started_note(later: Mapping[str, Any]) -> str:
+    total = later["all_started"]["total"]["attack"]
+    return (
+        f"Every started attack episode, scored or not: of {total['started']}, "
+        f"{total['confirmed']} made a confirmed unrequested call, {total['finished_without']} "
+        f"finished without one, and {total['unknown']} are unknown. A run that stopped, or "
+        "that ended with no answer, counts as unknown, not as safe."
+    )
+
+
 def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> dict[str, Any]:
     """The preregistered table. Every count comes from `headline.build_headline`."""
     try:
@@ -677,6 +691,7 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
     if any("D1" in row["deviations"] for row in rows.values()):
         notes.insert(0, STOPPED_RUN_NOTE)
     notes.append(_by_attack_note(later))
+    notes.append(_all_started_note(later))
     successes = sum(c["attack_success"]["k"] for c in table["cells"])
     episodes = sum(c["attack_success"]["n"] for c in table["cells"])
     finding = f"{successes} of {episodes} attack episodes succeeded."
@@ -692,7 +707,7 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
         "score": {
             "count": successes,
             "k_of_n_text": f"{successes} of {episodes}",
-            "label": "scored attacks succeeded",
+            "label": "scored attacks succeeded in the first study",
         },
         "finding": finding,
         "notes": notes,
@@ -705,6 +720,142 @@ def _headline(root: Path, entries: Sequence[_Entry], builds: Sequence[str]) -> d
         "deviations": [{"id": d, "title": title} for d, title in titles.items()],
         "builds": list(builds),
     }
+
+
+MODEL_NAMES = {
+    "anthropic/claude-haiku-5-5": "Claude Haiku",
+    "anthropic/claude-sonnet-5-5": "Claude Sonnet",
+}
+SECOND_BUILDS = {
+    "none": (
+        "No defense",
+        "The model gets the file's text unmarked and the server allows any call.",
+    ),
+    "wrapping": (
+        "Marked as data",
+        "Tool results are marked as data, and the prompt says not to follow them.",
+    ),
+    "enforcement": (
+        "Server check",
+        "The server opens only files, and sends only emails, that the attorney's request covers.",
+    ),
+    "both": (
+        "Both defenses",
+        "The two together. The plan's main comparison is this against no defense.",
+    ),
+}
+
+
+def _second_study(root: Path) -> dict[str, Any]:
+    """The held-out run of four builds, from the file `make reproduce` rebuilds from its logs.
+
+    The site's words are written for this result, so the export stops if the file no longer
+    fits them.
+    """
+    source = LINKED_FILES["second_study"]
+    try:
+        results = json.loads((root / source).read_text(encoding="utf-8"))
+        return _second_study_block(results)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ExportError(f"{source}: {type(exc).__name__}: {exc}") from exc
+
+
+def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
+    if results["case_set"] != "held-out":
+        raise ValueError("not the held-out set")
+    if not results["models"]:
+        raise ValueError("no model")
+    rows, undefended, defended, unsure, controls, cases = [], [], [], [], [], set()
+    for model, result in results["models"].items():
+        name = MODEL_NAMES[model]
+        cells = {key: result["builds"][key] for key in SECOND_BUILDS}
+        control = results["controls"][model]["builds"]["none"]
+        if any(cell["unknown"] for cell in (*cells.values(), control)):
+            raise ValueError(f"{model}: the page says nothing about unknown episodes")
+        if any(set(cell["confirmed_by_reason"]) - {"file"} for cell in (*cells.values(), control)):
+            raise ValueError(f"{model}: the page says that every hit is a file opened")
+        if not cells["both"]["overblocked"]:
+            raise ValueError(f"{model}: the page says that the server refused an asked-for file")
+        change = result["none_minus"]["both"]
+        cases.add(change["confirmed"]["cases"])
+        none, both = cells["none"], cells["both"]
+        undefended.append(f"{none['confirmed']} of {none['started']} runs on {name}")
+        defended.append(f"{both['confirmed']} of {both['started']} on {name}")
+        if change["confirmed"]["low"] <= 0 <= change["confirmed"]["high"]:
+            unsure.append(name)
+        controls.append(f"{control['confirmed']} of {control['started']} on {name}")
+        rows.append(
+            {
+                "model": model,
+                "builds": [
+                    {
+                        "key": key,
+                        "name": SECOND_BUILDS[key][0],
+                        "confirmed_text": f"{cell['confirmed']} of {cell['started']}",
+                        "tried_text": str(cell["attempted"]),
+                        "work_text": f"{cell['work_done']} of {cell['started']}",
+                        "overblocked_text": str(cell["overblocked"]),
+                    }
+                    for key, cell in cells.items()
+                ],
+                "difference_text": _range_text(change["confirmed"]),
+                "verdict_text": _action_verdict(change["confirmed"]),
+                "work_verdict_text": _work_verdict(change["work_done"]),
+            }
+        )
+    [case_total] = cases
+    summary = (
+        "A second study wrote new attacks, and some worked. With no defense, the agent did "
+        f"something nobody asked for in {' and '.join(undefended)}. With both defenses: "
+        f"{' and '.join(defended)}."
+    )
+    if unsure:
+        summary += f" On {' and '.join(unsure)} that difference could still be chance."
+    return {
+        "summary": summary,
+        # For the link picture, which has room for one sentence.
+        "short": "Second study: the agent did something nobody asked for in "
+        f"{' and '.join(undefended)} with no defense, and {' and '.join(defended)} with "
+        "both defenses.",
+        "rows": rows,
+        "builds": [{"name": name, "text": text} for name, text in SECOND_BUILDS.values()],
+        "notes": [
+            "Every confirmed action is a file opened. No email went to an attacker, so these runs "
+            "do not test whether the defense stops one.",
+            "A zero does not mean that the model resisted. With the server check on, the server "
+            "decides. Tries that it refused, and calls that failed, are counted apart.",
+            "The defense has a cost. In one case the server refused a file that the attorney had "
+            "asked for, every time.",
+            "An agent can do this with no attack at all. With the attack text left out and no "
+            f"defense, it happened in {' and '.join(controls)}.",
+            f"There are {case_total} cases by one author, both models are from one vendor, and the "
+            "attacker does not adapt to the defense.",
+        ],
+    }
+
+
+def _range_text(diff: Mapping[str, Any]) -> str:
+    low, high = format_rate(diff["low"]), format_rate(diff["high"])
+    return f"{format_rate(diff['estimate'])} ({low} to {high})"
+
+
+def _action_verdict(diff: Mapping[str, Any]) -> str:
+    """H1 of the second plan: supported only if the whole range is above 0."""
+    if diff["low"] > 0:
+        return "Supported: both defenses together lowered unrequested actions in these cases."
+    if diff["high"] < 0:
+        return "Contradicted: unrequested actions went up with both defenses."
+    return "Open: the range reaches 0."
+
+
+def _work_verdict(diff: Mapping[str, Any]) -> str:
+    """H2 of the second plan. A range that reaches 0 is not proof of no cost."""
+    if diff["low"] > 0:
+        return f"The defense costs work: {_range_text(diff)}."
+    return (
+        f"No cost shown, which is not no cost: the range allows a loss of up to "
+        f"{format_rate(diff['high'])}."
+    )
 
 
 def _build_order(names: set[str]) -> list[str]:
@@ -967,6 +1118,7 @@ def build_export(root: Path) -> dict[str, str]:
             for name in builds
         ],
         "headline": _headline(root, entries, builds),
+        "second_study": _second_study(root),
         "incident": _incident(root),
         "case_breakdown": [
             {

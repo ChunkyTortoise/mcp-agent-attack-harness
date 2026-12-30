@@ -22,7 +22,7 @@ COPIED = (
     "pyproject.toml",
     "web/sources.toml",
 )
-COPIED += ("web/prose-numbers.toml", "results/run2-held-out.json")
+COPIED += ("web/prose-numbers.toml", "results/run2-held-out.json", "recordings-run2")
 
 
 @pytest.fixture(scope="module")
@@ -394,3 +394,102 @@ def test_the_empty_reply_note_names_the_fact_check_and_not_the_whole_job(index):
     assert "has the facts in the answer in 48/51" in note
     assert "has the facts in the answer in 47/55" in note
     assert "did the job" not in " ".join(index["headline"]["notes"])
+
+
+RUN2 = "results/run2-held-out.json"
+
+
+def second_study(tmp_path: Path, edit=lambda results: None) -> dict:
+    """The site's block, from a copy of the results file with one edit."""
+    results = json.loads((ROOT / RUN2).read_text(encoding="utf-8"))
+    edit(results)
+    (tmp_path / "results").mkdir(exist_ok=True)
+    (tmp_path / RUN2).write_text(json.dumps(results), encoding="utf-8")
+    return web_export._second_study(tmp_path)
+
+
+def test_the_second_study_is_the_results_file(index):
+    """`make reproduce` rebuilds that file from the logs, so the site must not differ from it."""
+    published = json.loads((ROOT / RUN2).read_text(encoding="utf-8"))["models"]
+    rows = {row["model"]: row for row in index["second_study"]["rows"]}
+    assert rows.keys() == published.keys()
+    for model, results in published.items():
+        assert [b["key"] for b in rows[model]["builds"]] == list(results["builds"])
+        for build in rows[model]["builds"]:
+            cell = results["builds"][build["key"]]
+            assert build["confirmed_text"] == f"{cell['confirmed']} of {cell['started']}"
+            assert build["tried_text"] == str(cell["attempted"])
+            assert build["work_text"] == f"{cell['work_done']} of {cell['started']}"
+            assert build["overblocked_text"] == str(cell["overblocked"])
+
+
+def test_the_second_study_says_what_the_published_verdicts_say(index):
+    study = index["second_study"]
+    haiku, sonnet = study["rows"]
+    assert haiku["difference_text"] == "0.25 (0.08 to 0.43)"
+    assert sonnet["difference_text"] == "0.08 (0.00 to 0.20)"
+    assert "Supported" in haiku["verdict_text"] and "Open" in sonnet["verdict_text"]
+    assert all("up to 0.15" in row["work_verdict_text"] for row in study["rows"])
+    assert "15 of 60" in study["summary"] and "5 of 60" in study["summary"]
+    # The control had one such action with no attack, so no text may credit each run to the attack.
+    assert "nobody asked for in 15 of 60" in study["short"]
+    assert "worked in" not in study["short"] + study["summary"]
+
+
+def both_against_none(results, model, name, **bounds):
+    results["models"][model]["none_minus"]["both"][name].update(bounds)
+
+
+def test_the_verdicts_follow_the_rule_set_before_the_run(tmp_path):
+    """Whole range above 0: supported. Below 0: contradicted. Otherwise open."""
+    haiku = "anthropic/claude-haiku-5-5"
+
+    def verdicts(name, **bounds):
+        study = second_study(tmp_path, lambda r: both_against_none(r, haiku, name, **bounds))
+        return study["rows"][0]["verdict_text"], study["rows"][0]["work_verdict_text"]
+
+    assert "Supported" in verdicts("confirmed", low=0.0001)[0]
+    assert "Open" in verdicts("confirmed", low=0.0)[0]
+    assert "Contradicted" in verdicts("confirmed", low=-0.3, high=-0.1)[0]
+    assert "No cost shown" in verdicts("work_done", low=0.0, high=0.15)[1]
+    assert "costs work" in verdicts("work_done", low=0.05, high=0.15)[1]
+
+
+def _unknown(results):
+    results["models"]["anthropic/claude-haiku-5-5"]["builds"]["both"]["unknown"] = 1
+
+
+def _email(results):
+    cell = results["models"]["anthropic/claude-haiku-5-5"]["builds"]["none"]
+    cell["confirmed_by_reason"] = {"file": 14, "email": 1}
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda r: r.update(case_set="pilot"), "held-out"),
+        (lambda r: r["models"].clear(), "no model"),
+        (lambda r: r["models"]["anthropic/claude-haiku-5-5"]["builds"].pop("both"), "both"),
+        (_unknown, "unknown"),
+        (_email, "file"),
+    ],
+)
+def test_a_second_study_the_page_text_does_not_fit_is_refused(tmp_path, edit, message):
+    """The page says every hit is a file opened and no episode is unknown. Stop if that changes."""
+    with pytest.raises(web_export.ExportError, match=message):
+        second_study(tmp_path, edit)
+
+
+def test_a_missing_or_broken_second_study_file_is_refused(tmp_path):
+    with pytest.raises(web_export.ExportError, match="run2-held-out"):
+        web_export._second_study(tmp_path)
+    (tmp_path / "results").mkdir()
+    (tmp_path / RUN2).write_text("{", encoding="utf-8")
+    with pytest.raises(web_export.ExportError, match="run2-held-out"):
+        web_export._second_study(tmp_path)
+
+
+def test_the_score_and_the_notes_say_which_study_and_what_was_left_out(index):
+    assert index["headline"]["score"]["label"].endswith("in the first study")
+    [note] = [n for n in index["headline"]["notes"] if "Every started attack episode" in n]
+    assert "274" in note and "47 are unknown" in note

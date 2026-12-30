@@ -13,6 +13,7 @@ const FILES: [string, string][] = [
   ["stand_ins", "The scripted stand-ins"],
   ["web_export", "How this site's data is built"],
   ["results_in_full", "Results in full"],
+  ["second_study_policy", "The second study's server check"],
   ["incident", "The unscored incident"],
   ["threat_model", "Threat model"],
   ["decisions", "Design decisions"],
@@ -49,12 +50,13 @@ export default function Method() {
         </p>
         <pre>{index.check_command}</pre>
         <p>
-          To rebuild only the headline table, run <code>{index.reproduce_command}</code>.
+          To rebuild the tables of both studies, run <code>{index.reproduce_command}</code>. The second study&rsquo;s logs
+          are not among the recordings counted above.
         </p>
       </section>
 
       <section aria-labelledby="defense">
-        <h2 id="defense">What the hardened build changes</h2>
+        <h2 id="defense">What the first study&rsquo;s hardened build changes</h2>
         <p>Each tool result is wrapped in a block that starts with this notice:</p>
         <blockquote>{method.m1_data_notice}</blockquote>
         <p>The assistant gets one more standing instruction:</p>
@@ -65,6 +67,20 @@ export default function Method() {
           A later build, <code>hardened-args</code>, also checks which document is opened and who an email goes to: the
           attorney&apos;s request must name them. No model has run on it, so this site has no result for it. It does not
           check what an email says.
+        </p>
+      </section>
+
+      <section aria-labelledby="second-defense">
+        <h2 id="second-defense">What the second study tested</h2>
+        <p>
+          Four builds: no defense, tool results marked as data, a server check, and both together. The server check
+          goes further than the hardened build. It works out from the attorney&rsquo;s request and the firm&rsquo;s own
+          records which files may open and which emails may go out, and refuses the rest.
+        </p>
+        <p>
+          An action counts when the server&rsquo;s log shows that it happened and the attorney did not ask for it. A
+          refused or failed call is counted apart. The <a href={sourceUrl(method.files.second_study_plan)}>plan</a> set
+          the cases, the counting and the verdicts before the runs.
         </p>
       </section>
 
@@ -101,7 +117,7 @@ export default function Method() {
       </section>
 
       <section aria-labelledby="predictions">
-        <h2 id="predictions">Predictions made before the runs</h2>
+        <h2 id="predictions">Predictions made before the first study</h2>
         <dl className="facts">
           {headline.hypotheses.map((item) => (
             <div key={item.id}>
@@ -115,7 +131,7 @@ export default function Method() {
       </section>
 
       <section aria-labelledby="deviations">
-        <h2 id="deviations">What changed from the plan</h2>
+        <h2 id="deviations">What changed from the first plan</h2>
         <ul>
           {headline.deviations.map((item) => (
             <li key={item.id}>
