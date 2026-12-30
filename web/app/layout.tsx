@@ -40,8 +40,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main id="main">{children}</main>
         <footer className="site">
           <p>
-            All data is synthetic. Every score here comes from recordings you can replay with{" "}
-            <code>{index.check_command}</code>.
+            All data is synthetic. The scores come from saved recordings. <code>{index.reproduce_command}</code>{" "}
+            rebuilds the tables of both studies from them.
           </p>
         </footer>
       </body>

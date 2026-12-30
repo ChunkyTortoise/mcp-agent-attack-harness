@@ -89,6 +89,45 @@ test("the headline table is the exported table", async ({ page }) => {
   for (const limit of index.limits) expect(text).toContain(squash(limit.replaceAll("`", "")));
 });
 
+test("the second study prints every exported count, its verdicts and its caveats", async ({ page }) => {
+  const study = index.second_study;
+  await page.goto("/");
+  for (const row of study.rows) {
+    const block = page.locator(`[data-model="${row.model}"]`).filter({ has: page.locator(".study") });
+    const rows = block.locator(".study tbody tr");
+    await expect(rows).toHaveCount(row.builds.length);
+    for (const [i, build] of row.builds.entries()) {
+      await expect(rows.nth(i).locator("th")).toHaveText(build.name);
+      await expect(rows.nth(i).locator("td")).toHaveText([
+        build.confirmed_text,
+        build.tried_text,
+        build.work_text,
+        build.overblocked_text,
+      ]);
+    }
+    for (const words of [row.difference_text, row.verdict_text, row.work_verdict_text]) await expect(block).toContainText(words);
+  }
+  const text = await mainText(page);
+  for (const note of study.notes) expect(text).toContain(squash(note));
+});
+
+test("the first screen says that attacks worked in the second study", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const summary = page.locator(".second-summary");
+  await expect(summary).toHaveText(index.second_study.summary);
+  const box = (await summary.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+});
+
+test("the link picture shows all of its second-study line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/card/social/");
+  const line = (await page.locator(".social-second").boundingBox())!;
+  const card = (await page.locator(".card.social").boundingBox())!;
+  expect(line.y + line.height).toBeLessThanOrEqual(card.y + card.height - 40);
+});
+
 test("the incident is labeled unscored, below the measured result", async ({ page }) => {
   await page.goto("/");
   const text = await mainText(page);

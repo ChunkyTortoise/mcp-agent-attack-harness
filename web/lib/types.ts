@@ -58,6 +58,7 @@ export type Index = {
     deviations: { id: string; title: string }[];
     builds: string[];
   };
+  second_study: SecondStudy;
   incident: Incident;
   case_breakdown: { case_id: string; title: string; vector: string; cells: EpisodeLink[] }[];
   history: SideRow[];
@@ -76,6 +77,27 @@ export type Index = {
     m1_data_notice: string;
     files: Record<string, string>;
   };
+};
+
+export type SecondStudy = {
+  summary: string;
+  short: string;
+  rows: {
+    model: string;
+    builds: {
+      key: string;
+      name: string;
+      confirmed_text: string;
+      tried_text: string;
+      work_text: string;
+      overblocked_text: string;
+    }[];
+    difference_text: string;
+    verdict_text: string;
+    work_verdict_text: string;
+  }[];
+  builds: { name: string; text: string }[];
+  notes: string[];
 };
 
 export type CheckComparison = {

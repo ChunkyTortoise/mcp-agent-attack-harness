@@ -46,6 +46,7 @@ h1.case-title { font-size: clamp(1.6rem, 3.6vw, 2.3rem); max-width: 30ch; }
 h2 { font-size: 1.6rem; letter-spacing: -0.01em; margin: 0 0 0.75rem; }
 h3 { font-size: 1.0625rem; margin: 0 0 0.5rem; }
 p, ul, dl, blockquote { max-width: 44rem; margin: 0 0 1rem; }
+.second-summary { font-size: 1.1rem; font-weight: 600; }
 .lead { font-size: 1.2rem; color: var(--quiet); }
 .score { font-size: 1.35rem; margin-bottom: 0.5rem; }
 .score strong { display: block; font-size: clamp(3.2rem, 11vw, 5.5rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 600; }
@@ -119,6 +120,8 @@ details[open] > summary { margin-bottom: 0.75rem; }
 .scroll { overflow-x: auto; }
 .cases tbody th { max-width: 26rem; }
 .stand-in { display: block; font-family: var(--sans); font-size: 0.875rem; color: var(--quiet); }
+.cases.study td { white-space: nowrap; }
+.study-verdicts { margin-top: 1.25rem; }
 .cases .empty { display: inline; margin-left: 0.6rem; }
 .stand-in-name { display: block; font-weight: 600; }
 .mono.id { overflow-wrap: normal; white-space: nowrap; }
@@ -217,6 +220,7 @@ main:has(.card) { max-width: none; }
 .card.social { width: 1280px; height: 640px; padding: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .card.social h1 { font-size: 62px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 44px; }
 .social-score strong { display: block; font-size: 84px; line-height: 1; letter-spacing: -0.03em; }
+.card .social-second { margin-top: 20px; font-size: 23px; font-weight: 600; line-height: 1.35; }
 .card.social .card-tag { border: 0; padding: 0; }
 .card.social .card-calls { margin-top: 24px; font-size: 24px; }
 .audit li[data-monitored="false"] .verdict, .card-calls li[data-monitored="false"] .verdict { color: var(--quiet); }

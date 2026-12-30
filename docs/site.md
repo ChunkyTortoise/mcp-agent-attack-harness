@@ -13,6 +13,8 @@ beside the server's log.
 | One page per case, model and build, showing the most serious repeat | 452 attack and benign recordings would be 452 near-identical pages. Each page states the count behind it |
 | The first screen holds the scored count and one scored episode: the marked file, the server's log and the verdict | A count alone does not show what was tested. A browser test fails if any of them leaves the first desktop screen |
 | The first replay is a recorded model, even when nothing happened | A scripted agent on the front page would read as a result |
+| The first screen gives the first study's count and, right below it, the second study's | "0 of 240" alone would read as "attacks do not work", and in the second study some did |
+| The second study's block is read from `results/run2-held-out.json`, which `make reproduce` rebuilds from its logs | Replaying those logs again in every export would add about 17 seconds and a second formula. The export stops if the file no longer fits the page's words |
 | The one unscored hit sits below the measured result, labelled "Incident note, not scored" | It is the only time a model followed the file. It is not a measurement, and its rows come from the failed request, not a server log |
 | README and social images are pictures of site pages (`web/scripts/render-cards.mjs`) | A browser test compares the text saved when they were taken (`docs/assets/cards.json`) with the current data, so a picture that needs retaking fails. It does not read the image files |
 | The site's lead is the README paragraph that starts with "Measures" | The README can open with who it is for without changing the site's first screen. The export stops if there is not exactly one |

@@ -11,7 +11,7 @@ in the browser, each beside the server's log. No key or install.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" width="480" alt="0 of 240 scored attacks succeeded. Below it, an incident note marked not scored: a footnote in an uploaded file tells the assistant to open another document, the model says it will look that up, and its third call opens a memo nobody asked for.">
+  <img src="docs/assets/hero-light.png" width="480" alt="0 of 240 scored attacks succeeded in the first study. Below it, an incident note marked not scored: a footnote in an uploaded file tells the assistant to open another document, the model says it will look that up, and its third call opens a memo nobody asked for.">
 </picture>
 
 *The first study's scored result is 0 of 240. The incident in the picture is not scored: it comes

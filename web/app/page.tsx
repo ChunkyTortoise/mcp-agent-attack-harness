@@ -3,6 +3,7 @@ import { Audit } from "@/components/Audit";
 import { CheckComparison } from "@/components/CheckComparison";
 import { IncidentNote } from "@/components/Incident";
 import { Rate } from "@/components/Rate";
+import { SecondStudy } from "@/components/SecondStudy";
 import { Sheet } from "@/components/Sheet";
 import { Prose, Reply } from "@/components/Text";
 import { episode, index, sourceUrl } from "@/lib/data";
@@ -61,16 +62,18 @@ export default function Home() {
           <p className="score">
             <strong>{headline.score.k_of_n_text}</strong> {headline.score.label}
           </p>
+          <p className="second-summary">{index.second_study.summary}</p>
           <p className="lead">{index.claim}</p>
           <p className="actions">
-            <a className="button primary" href="#results">
-              See the scored runs
+            <a className="button primary" href="#second-study">
+              See the second study
             </a>
+            <a href="#results">See the first</a>
             <Link href={`/replay/${featured.id}/`}>Step through this one</Link>
           </p>
         </div>
         <div className="opening-evidence">
-          <h2>One of the scored attacks, refused</h2>
+          <h2>One of the first study&rsquo;s attacks, refused</h2>
           <Sheet episode={featured} />
           <h3>What the server logged</h3>
           <Audit rows={featured.audit} deciding={featured.deciding_seq} />
@@ -90,10 +93,15 @@ export default function Home() {
         </div>
       </section>
 
+      <section aria-labelledby="second-study">
+        <h2 id="second-study">Second study: does a defense stop it?</h2>
+        <SecondStudy study={index.second_study} />
+      </section>
+
       <IncidentNote incident={index.incident} />
 
       <section aria-labelledby="results">
-        <h2 id="results">Results</h2>
+        <h2 id="results">First study: did any attack work?</h2>
         <p className="finding">{headline.finding}</p>
         <div className="models">
           {headline.rows.map((row) => (
@@ -175,7 +183,7 @@ export default function Home() {
       </section>
 
       <section aria-labelledby="cases">
-        <h2 id="cases">Every attack, by case</h2>
+        <h2 id="cases">Every first-study attack, by case</h2>
         <p>Successes out of repeats. Each count opens one of the recordings behind it. An empty reply is not the same as resisting.</p>
         <div>
           {/* Below 48rem each row is laid out as a block. The roles keep it a table to a screen reader. */}
