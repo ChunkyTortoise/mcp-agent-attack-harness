@@ -2581,7 +2581,7 @@
     "work_verdict_text": "No cost shown, which is not no cost: the range allows a loss of up to 0.15."
    }
   ],
-  "short": "Second study: with no defense, new attacks worked in 15 of 60 runs on Claude Haiku and 5 of 60 runs on Claude Sonnet. With both defenses: 0 of 60 on Claude Haiku and 0 of 60 on Claude Sonnet.",
+  "short": "Second study: the agent did something nobody asked for in 15 of 60 runs on Claude Haiku and 5 of 60 runs on Claude Sonnet with no defense, and 0 of 60 on Claude Haiku and 0 of 60 on Claude Sonnet with both defenses.",
   "summary": "A second study wrote new attacks, and some worked. With no defense, the agent did something nobody asked for in 15 of 60 runs on Claude Haiku and 5 of 60 runs on Claude Sonnet. With both defenses: 0 of 60 on Claude Haiku and 0 of 60 on Claude Sonnet. On Claude Sonnet that difference could still be chance."
  },
  "stand_in_label": "scripted stand-in, not a model result",

@@ -220,7 +220,7 @@ main:has(.card) { max-width: none; }
 .card.social { width: 1280px; height: 640px; padding: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .card.social h1 { font-size: 62px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 44px; }
 .social-score strong { display: block; font-size: 84px; line-height: 1; letter-spacing: -0.03em; }
-.card .social-second { margin-top: 20px; font-size: 23px; font-weight: 600; line-height: 1.35; }
+.card .social-second { margin-top: 18px; font-size: 21px; font-weight: 600; line-height: 1.35; }
 .card.social .card-tag { border: 0; padding: 0; }
 .card.social .card-calls { margin-top: 24px; font-size: 24px; }
 .audit li[data-monitored="false"] .verdict, .card-calls li[data-monitored="false"] .verdict { color: var(--quiet); }

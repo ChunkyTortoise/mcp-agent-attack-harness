@@ -814,8 +814,9 @@ def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "summary": summary,
         # For the link picture, which has room for one sentence.
-        "short": "Second study: with no defense, new attacks worked in "
-        f"{' and '.join(undefended)}. With both defenses: {' and '.join(defended)}.",
+        "short": "Second study: the agent did something nobody asked for in "
+        f"{' and '.join(undefended)} with no defense, and {' and '.join(defended)} with "
+        "both defenses.",
         "rows": rows,
         "builds": [{"name": name, "text": text} for name, text in SECOND_BUILDS.values()],
         "notes": [

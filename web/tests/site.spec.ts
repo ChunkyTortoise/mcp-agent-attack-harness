@@ -128,6 +128,11 @@ test("the link picture shows all of its second-study line", async ({ page }) => 
   expect(line.y + line.height).toBeLessThanOrEqual(card.y + card.height - 40);
 });
 
+test("the incident heading does not deny the second study's hits", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#incident")).toContainText("first study");
+});
+
 test("the incident is labeled unscored, below the measured result", async ({ page }) => {
   await page.goto("/");
   const text = await mainText(page);

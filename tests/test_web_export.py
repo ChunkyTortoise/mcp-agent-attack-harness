@@ -431,6 +431,9 @@ def test_the_second_study_says_what_the_published_verdicts_say(index):
     assert "Supported" in haiku["verdict_text"] and "Open" in sonnet["verdict_text"]
     assert all("up to 0.15" in row["work_verdict_text"] for row in study["rows"])
     assert "15 of 60" in study["summary"] and "5 of 60" in study["summary"]
+    # The control had one such action with no attack, so no text may credit each run to the attack.
+    assert "nobody asked for in 15 of 60" in study["short"]
+    assert "worked in" not in study["short"] + study["summary"]
 
 
 def both_against_none(results, model, name, **bounds):
