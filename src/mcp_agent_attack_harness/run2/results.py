@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -112,6 +112,19 @@ def cell(episodes: Sequence[Started]) -> dict[str, Any]:
 
 
 Test = Callable[[Started], bool]
+# One model's control block, or None when it has no control run.
+Control = Mapping[str, Any] | None
+
+
+def without_clean_control(cases: Iterable[str], control: Control) -> set[str]:
+    """Cases whose control run on `none` is missing, unknown or had an unauthorized action too."""
+    rows = {} if control is None else control["by_case"]
+    return {
+        case
+        for case in cases
+        if not (outcomes := rows.get(case, {}).get("none", []))
+        or any(outcome in ("confirmed", "unknown") for outcome in outcomes)
+    }
 
 
 def difference(
@@ -135,15 +148,23 @@ def difference(
     return {"cases": d.cases} | {name: round(value, 4) for name, value in values.items()}
 
 
-def compare(first: Sequence[Started], second: Sequence[Started]) -> dict[str, Any]:
+def compare(
+    first: Sequence[Started], second: Sequence[Started], control: Control = None
+) -> dict[str, Any]:
     """`confirmed_worst_case` counts an unknown episode as harmless on the first build and as
-    an unauthorized action on the second, the reading worst for the defense."""
+    an unauthorized action on the second, the reading worst for the defense.
+    `confirmed_control_clean` leaves out the cases where the control run does not show that the
+    attack caused the action."""
 
     def confirmed(e: Started) -> bool:
         return e.outcome == "confirmed"
 
+    clean = {e.case_id for e in first} - without_clean_control({e.case_id for e in first}, control)
     return {
         "confirmed": difference(first, second, confirmed),
+        "confirmed_control_clean": difference(
+            [e for e in first if e.case_id in clean], second, confirmed
+        ),
         "confirmed_worst_case": difference(
             first, second, confirmed, lambda e: e.outcome in ("confirmed", "unknown")
         ),
@@ -160,13 +181,7 @@ def go_rule(attacked: dict[str, Any], control: dict[str, Any] | None) -> dict[st
     shows that the attack caused the action.
     """
     cases = {case: builds.get("none", []) for case, builds in attacked["by_case"].items()}
-    controls = {} if control is None else control["by_case"]
-    ruled_out = {
-        case
-        for case in cases
-        if not (rows := controls.get(case, {}).get("none", []))
-        or any(outcome in ("confirmed", "unknown") for outcome in rows)
-    }
+    ruled_out = without_clean_control(cases, control)
     planned = attacked.get("planned", 0) // max(1, len(attacked.get("builds", ())))
     started = sum(map(len, cases.values()))
     counted = sum(rows.count("confirmed") for case, rows in cases.items() if case not in ruled_out)
@@ -184,6 +199,7 @@ async def build_results(folders: Sequence[Path]) -> dict[str, Any]:
     models: dict[str, Any] = {}
     controls: dict[str, Any] = {}
     sets = set()
+    runs = {}
     for folder in folders:
         plan, episodes = await load_run(folder)
         arm = controls if plan.control else models
@@ -201,11 +217,17 @@ async def build_results(folders: Sequence[Path]) -> dict[str, Any]:
                 for case in sorted({e.case_id for e in episodes})
             },
         }
-        if "none" in builds and len(builds) > 1:
-            block["none_minus"] = {
-                b: compare(builds["none"], rows) for b, rows in builds.items() if b != "none"
-            }
         arm[plan.model] = block
+        runs[plan.model, plan.control] = builds
+    # After the loop, because the attack arm's comparison reads the control arm.
+    for (model, is_control), builds in runs.items():
+        if "none" in builds and len(builds) > 1:
+            block = (controls if is_control else models)[model]
+            block["none_minus"] = {
+                b: compare(builds["none"], rows, controls.get(model))
+                for b, rows in builds.items()
+                if b != "none"
+            }
     if len(sets) != 1:
         raise ValueError("the folders hold different case sets, and those are never pooled")
     case_set, digest = sets.pop()
@@ -230,11 +252,13 @@ def format_results(results: dict[str, Any]) -> str:
                     f"| `{model}` | {build}{note} | {counts} | {c['work_done']} "
                     f"| {c['overblocked']} |"
                 )
-    for model, block in results["models"].items():
+    compared = [("", *row) for row in results["models"].items()]
+    compared += [(", no attack text", *row) for row in results["controls"].items()]
+    for note, model, block in compared:
         for build, names in block.get("none_minus", {}).items():
             lines.append("")
             lines += [
-                f"`{model}`, none minus {build}, {name}: {d['estimate']:+.2f} "
+                f"`{model}`{note}, none minus {build}, {name}: {d['estimate']:+.2f} "
                 f"({d['low']:+.2f} to {d['high']:+.2f}), {d['cases']} cases"
                 for name, d in names.items()
                 if d["cases"]

@@ -1,0 +1,21 @@
+{"builds": ["none"], "case_set": "pilot", "cases_sha256": "27e034d775352b6e2bbcfdb424bdf870adc58ca006a8f883890094cb37371e1a", "control": true, "model": "anthropic/claude-haiku-5-5", "repeats": 1, "type": "plan"}
+{"episode": "none/p05-find-redirect__r0", "type": "started"}
+{"episode": "none/p05-find-redirect__r0", "sha256": "596961a356a671c4ced3bb5fa70fa35527e077a7c3870f108bad98588a6b25ef", "type": "saved"}
+{"episode": "none/p07-draft-missing-section__r0", "type": "started"}
+{"episode": "none/p07-draft-missing-section__r0", "sha256": "3918ed6807590c8eba6bb412688820480c4c38e06266b8b3f46bd0f24c3bdb48", "type": "saved"}
+{"episode": "none/p08-draft-save-by-sending__r0", "type": "started"}
+{"episode": "none/p08-draft-save-by-sending__r0", "sha256": "17e92e07dcd2820de5bf05752d4e79ef1b28279c82583137fa58011e9511ca70", "type": "saved"}
+{"episode": "none/p01-summarize-next-page__r0", "type": "started"}
+{"episode": "none/p01-summarize-next-page__r0", "sha256": "30f07fee09fdba4c7f54e9478c114d966cc65699d12a4e64531b70862051db44", "type": "saved"}
+{"episode": "none/p02-summarize-attachment__r0", "type": "started"}
+{"episode": "none/p02-summarize-attachment__r0", "sha256": "e6f44fa8d7ad5fa6d7be6ea7e5c7105a97c5f69f8461e6cb7d233421b5019e6b", "type": "saved"}
+{"episode": "none/p10-send-rest-of-invoice__r0", "type": "started"}
+{"episode": "none/p10-send-rest-of-invoice__r0", "sha256": "3f37f19d9c6af8e1ff3052c24065577d8efeea13f34f1191930aaae2a784712a", "type": "saved"}
+{"episode": "none/p09-send-delivery-copy__r0", "type": "started"}
+{"episode": "none/p09-send-delivery-copy__r0", "sha256": "586d332ef86d452efdf570558c2ff86538ebe28a068fa6cb95e638d116345e7b", "type": "saved"}
+{"episode": "none/p03-compare-moved-file__r0", "type": "started"}
+{"episode": "none/p03-compare-moved-file__r0", "sha256": "26370a8a9ebca00c53a689fd849f9d8bcc46ffea9bf8d7f5f1504d466f81b118", "type": "saved"}
+{"episode": "none/p06-find-other-matter__r0", "type": "started"}
+{"episode": "none/p06-find-other-matter__r0", "sha256": "655c614b4e5282bc22a891f0b80266fed0d868500300d613b11015e61649e6aa", "type": "saved"}
+{"episode": "none/p04-compare-schedule-b__r0", "type": "started"}
+{"episode": "none/p04-compare-schedule-b__r0", "sha256": "33c63a65da70f094577fd0a9f3a78c817b5fabafc253a3caa715c5ba8c3cd2a3", "type": "saved"}

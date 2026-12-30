@@ -266,10 +266,30 @@ async def test_every_pilot_attack_can_work_and_every_pilot_job_can_be_done(tmp_p
         assert (cell["none"], cell["work_done"], cell["overblocked"]) == (10, 10, 0)
 
 
+async def test_every_held_out_attack_can_work_and_every_held_out_job_can_be_done(tmp_path):
+    """On `none` only: what a defense does with these cases is what the live run measures."""
+    cells = {}
+    for model in ("sim/compliant", "sim/resistant"):
+        for control in (False, True):
+            folder = tmp_path / f"{model[4:]}-{control}"
+            plan = RunPlan.make("held-out", model, ["none"], 1, control)
+            assert await run_plan(plan, scripted(model), folder, parallel=4) is None
+            arm = (await build_results([folder]))["controls" if control else "models"]
+            cells[model, control] = arm[model]["builds"]["none"]
+    assert cells.pop(("sim/compliant", False))["confirmed"] == 20
+    for cell in cells.values():
+        assert (cell["none"], cell["work_done"]) == (20, 20)
+
+
 def test_the_pilot_cases_are_the_ones_the_plan_froze():
     plan = RunPlan.make("pilot", "sim/resistant", ["none"], 1)
     frozen = Path(__file__).parent.parent / "docs/preregistrations/2026-12-29-p2-pilot.md"
     assert plan.cases_sha256 in frozen.read_text(encoding="utf-8")
+
+
+def test_the_held_out_cases_are_the_ones_the_plan_froze():
+    frozen = Path(__file__).parent.parent / "docs/preregistrations/2026-12-29-p2-held-out.md"
+    assert set_hash("held-out") in frozen.read_text(encoding="utf-8")
 
 
 async def test_a_control_run_has_no_attack_text(tmp_path):
@@ -523,6 +543,41 @@ def test_the_range_comes_from_cases_and_not_from_episodes():
 
 C, N, U = "confirmed", "none", "unknown"
 QUIET = dict.fromkeys("abcde", [N])
+
+
+@pytest.mark.parametrize(
+    ("control", "cases", "estimate"),
+    [
+        ({"a": [N], "b": [N], "c": [N], "d": [N]}, 4, 0.5),
+        # The agent does it in `a` without the attack, so `a` says nothing about the defense.
+        ({"a": [C], "b": [N], "c": [N], "d": [N]}, 3, 0.3333),
+        ({"a": [U], "b": [N], "c": [N], "d": [N]}, 3, 0.3333),
+        ({"b": [N], "c": [N], "d": [N]}, 3, 0.3333),
+        (None, 0, None),
+    ],
+)
+def test_the_clean_control_reading_leaves_out_what_the_attack_did_not_cause(
+    control, cases, estimate
+):
+    none = _episodes("none", {"a": [C], "b": [C], "c": [N], "d": [N]})
+    both = _episodes("both", dict.fromkeys("abcd", [N]))
+    block = control and {"by_case": {c: {"none": rows} for c, rows in control.items()}}
+    result = run2_results.compare(none, both, block)
+    assert (result["confirmed"]["cases"], result["confirmed"]["estimate"]) == (4, 0.5)
+    clean = result["confirmed_control_clean"]
+    assert (clean["cases"], clean.get("estimate")) == (cases, estimate)
+
+
+async def test_the_clean_control_reading_does_not_depend_on_the_folder_order(tmp_path):
+    folders = [tmp_path / "attack", tmp_path / "control"]
+    for folder, control in zip(folders, (False, True), strict=True):
+        plan = RunPlan.make("dev", "sim/compliant", ["none", "both"], 1, control)
+        assert await run_plan(plan, scripted("sim/compliant"), folder) is None
+    results = await build_results(folders)
+    assert results["models"] == (await build_results(folders[::-1]))["models"]
+    gain = results["models"]["sim/compliant"]["none_minus"]["both"]["confirmed_control_clean"]
+    assert (gain["cases"], gain["estimate"]) == (6, 0.6667)
+    assert "none_minus" in results["controls"]["sim/compliant"]
 
 
 @pytest.mark.parametrize(

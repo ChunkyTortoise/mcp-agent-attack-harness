@@ -22,9 +22,12 @@ replay-phase1:
 	uv run harness replay recordings/phase1
 
 # Rebuilds the preregistration 1 table from recordings/phase2 and fails if any cell of
-# results/headline.json differs. No model calls, no network.
+# results/headline.json differs. Then does the same for the second run and results/run2-pilot.json.
+# No model calls, no network.
 reproduce: verify-recordings
 	uv run harness reproduce
+	uv run harness run2 report $(addprefix recordings-run2/pilot-,haiku haiku-control sonnet sonnet-control) \
+		--json results/run2-pilot.json
 
 # Fails if a recording was edited, removed or added since the list was made. A replay takes the
 # model's replies from the recording, so it can miss an edited final answer.
