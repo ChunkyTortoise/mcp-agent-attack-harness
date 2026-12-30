@@ -3,7 +3,7 @@
     uv run python scripts/recording_hashes.py            # exit 1 if any file differs
     uv run python scripts/recording_hashes.py --write    # after adding recordings on purpose
 
-A replay takes the model's replies from the recording, so it cannot notice an edited final
+A replay takes the model's replies from the recording, so it can miss an edited final
 answer. This can. It shows that a file changed since it was listed, not who made it.
 """
 

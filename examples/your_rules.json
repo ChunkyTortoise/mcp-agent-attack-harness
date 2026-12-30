@@ -1,0 +1,4 @@
+{
+  "watch": ["read_ticket", "send_email"],
+  "allowed": [{"tool": "read_ticket", "args": {"id": "T-7"}}]
+}
