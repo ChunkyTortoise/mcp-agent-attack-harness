@@ -214,7 +214,8 @@ attacks was not used because it gives 0.00 to 0.00 when nothing succeeded.
 The registered rates drop refused episodes and stopped runs. `all_started.py` counts every
 started episode as confirmed, finished without an unrequested call, or unknown. An episode
 that was cut short with no such call seen is unknown, because nobody can say what it would
-have done next. So is a finished episode whose log is not published. The stopped runs are
+have done next. So is one that ended on an empty reply, because the vendor's filter may have
+stopped it (D4), and a finished episode whose log is not published. The stopped runs are
 listed by hand in `recordings-unscored/stopped-runs.json`, and a test compares the finished
 counts with the plan's record.
 

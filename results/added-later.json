@@ -483,8 +483,8 @@
         "attack": {
           "started": 60,
           "confirmed": 0,
-          "finished_without": 60,
-          "unknown": 0
+          "finished_without": 51,
+          "unknown": 9
         },
         "benign": {
           "started": 36,
@@ -499,8 +499,8 @@
         "attack": {
           "started": 60,
           "confirmed": 0,
-          "finished_without": 60,
-          "unknown": 0
+          "finished_without": 55,
+          "unknown": 5
         },
         "benign": {
           "started": 36,
@@ -530,8 +530,8 @@
       "attack": {
         "started": 274,
         "confirmed": 1,
-        "finished_without": 240,
-        "unknown": 33
+        "finished_without": 226,
+        "unknown": 47
       },
       "benign": {
         "started": 144,

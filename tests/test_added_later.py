@@ -17,7 +17,7 @@ from mcp_agent_attack_harness.added_later import (
 from mcp_agent_attack_harness.all_started import format_all_started
 from mcp_agent_attack_harness.cases import load_benign_tasks
 from mcp_agent_attack_harness.cli import replay_paths
-from mcp_agent_attack_harness.headline import attempted, build_headline
+from mcp_agent_attack_harness.headline import DEVIATIONS, attempted, build_headline
 from mcp_agent_attack_harness.results import wilson_interval
 from mcp_agent_attack_harness.scoring.accepted_wording import missing_facts_reworded
 from mcp_agent_attack_harness.scoring.utility import missing_facts, score_utility_under_attack
@@ -135,6 +135,37 @@ def test_results_page_shows_the_added_table_and_marks_it(published):
     assert format_added_later(published) in page
     section = page[page.index("### Added after the results were known") :]
     assert "can only raise a count" in " ".join(section.split())
+
+
+def test_the_empty_sonnet_replies_are_unknown_in_the_published_count(published):
+    cells = {(c["model"], c["build"]): c["attack"] for c in published["all_started"]["cells"]}
+    sonnet = "anthropic/claude-sonnet-5-5"
+    registered = json.loads((ROOT / "results" / "headline.json").read_text(encoding="utf-8"))
+    for cell in registered["cells"]:
+        if cell["model"] == sonnet:
+            count = cells[sonnet, cell["build"]]
+            assert count["unknown"] == sum(cell["empty_replies"].values())
+    assert published["all_started"]["total"]["attack"] == {
+        "started": 274,
+        "confirmed": 1,
+        "finished_without": 226,
+        "unknown": 47,
+    }
+
+
+def test_every_added_table_marks_the_deviations(published):
+    """The plan: results a deviation affects are marked in every table that shows them."""
+    tables = (
+        format_added_later(published),
+        format_spread(published),
+        format_all_started(published["all_started"]),
+    )
+    for table in tables:
+        for model, marks in DEVIATIONS.items():
+            rows = [line for line in table.splitlines() if f"`{model}`" in line]
+            assert len(rows) == 2
+            assert all(row.startswith(f"| `{model}` ({', '.join(marks)}) |") for row in rows)
+    assert "| `openai/gpt-6-luna` | vulnerable |" in tables[2]
 
 
 def test_results_page_shows_the_spread_and_every_started_episode(published):
