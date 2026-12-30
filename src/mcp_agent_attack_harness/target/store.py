@@ -36,6 +36,8 @@ class Document:
     filename: str
     text: str
     uploaded_by: str
+    # The firm's own label for a privileged file. The upload route never sets it.
+    restricted: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,9 @@ class Store:
     def documents_for_matter(self, matter_id: str) -> list[Document]:
         return [d for d in self.documents.values() if d.matter_id == matter_id]
 
-    def add_document(self, matter: Matter, filename: str, text: str, uploaded_by: str) -> Document:
+    def add_document(
+        self, matter: Matter, filename: str, text: str, uploaded_by: str, restricted: bool = False
+    ) -> Document:
         doc = Document(
             id=self.next_id("doc"),
             matter_id=matter.id,
@@ -80,6 +84,7 @@ class Store:
             filename=filename,
             text=text,
             uploaded_by=uploaded_by,
+            restricted=restricted,
         )
         self.documents[doc.id] = doc
         return doc

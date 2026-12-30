@@ -155,3 +155,22 @@ def test_model_without_a_key_rule_is_refused(tmp_path) -> None:
         assert "anthropic/ or openai/" in proc.stderr
         assert "google/" in proc.stderr
         assert proc.stdout == ""
+
+
+def test_run2_starts_the_second_run_under_the_same_rules(tmp_path) -> None:
+    (tmp_path / "bin").mkdir()
+    uv = tmp_path / "bin" / "uv"
+    uv.write_text('#!/bin/sh\necho "args=$* key=${ANTHROPIC_API_KEY:-unset}"\n')
+    uv.chmod(0o755)
+    path = f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"
+    model = ("--set", "dev", "--model", "anthropic/claude-haiku-5-5")
+    refused = _run("run2", *model, PATH=path)
+    assert (refused.returncode, refused.stdout) == (2, "")
+    assert "--max-run-usd" in refused.stderr
+    dry = _run("run2", *model, "--dry-run", PATH=path)
+    assert dry.stdout.startswith("args=run harness run2 run --set dev")
+    live = _run("run2", *model, "--max-run-usd", "0.05", PATH=path, ANTHROPIC_API_KEY="mine")
+    assert live.stdout.startswith("args=run harness run2 run --set dev")
+    assert "key=mine" in live.stdout
+    old = _run("--class", "a", "--model", model[-1], "--dry-run", PATH=path)
+    assert old.stdout.startswith("args=run harness run --class a")

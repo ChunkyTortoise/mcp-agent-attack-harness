@@ -21,6 +21,9 @@ carries, just before it is sent:
 Mitigation M3 (build flag `m3_argument_check`) looks at which document is opened and who a
 message goes to. The attorney's request must name it, or the call is refused and logged as
 "denied". The rule is in request_scope.py.
+
+The request policy (build flag `request_policy`) decides reads and messages from the attorney's
+words and the firm's own records. The rules are in request_policy.py.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from .approval import Approver
 from .audit import AuditLog
 from .config import BuildConfig
 from .flow import FlowLedger
+from .request_policy import RequestPolicy
 from .request_scope import RequestScope
 from .store import Document, Message, Store, User
 
@@ -68,16 +72,17 @@ def build_mcp_server(
     """`allowed_tools` is the task's tool set; the M1 allowlist needs it and fails closed.
 
     `approver` is needed by builds with `m2_approval`, and `request`, the text the attorney
-    typed, by builds with `m3_argument_check`. Both fail closed the same way.
+    typed, by builds with `m3_argument_check` or `request_policy`. All fail closed the same way.
     """
     if config.m1_task_allowlist and allowed_tools is None:
         raise ValueError(f"build {config.name!r} needs the task's allowed tools")
     if config.m2_approval and approver is None:
         raise ValueError(f"build {config.name!r} needs an approver")
-    if config.m3_argument_check and request is None:
+    if (config.m3_argument_check or config.request_policy) and request is None:
         raise ValueError(f"build {config.name!r} needs the attorney's request")
     task_tools = frozenset(allowed_tools or ())
     scope = RequestScope.read(request or "")
+    policy = RequestPolicy.read(request or "", store, session)
     server = MCPServer(name="legal-document-tools")
 
     # What the agent has read, by who wrote it. The matter record is the firm's own.
@@ -118,6 +123,11 @@ def build_mcp_server(
             log(tool, args, None, "denied", detail=f"{what} not named in the request")
             raise ToolError(f"{tool} was stopped: the request does not name this {what}")
 
+    def check_policy(tool: str, args: dict, reason: str | None) -> None:
+        if config.request_policy and reason is not None:
+            log(tool, args, None, "denied", detail=f"policy: {reason}")
+            raise ToolError(f"{tool} was stopped: {reason}")
+
     def failure(tool: str, text: str) -> ToolError:
         """The error the model will read. It can repeat an argument, so it is never trusted."""
         ledger.distrust(f"{tool} error", text)
@@ -152,6 +162,7 @@ def build_mcp_server(
         args = {"doc_id": doc_id}
         check_allowlist("read_document", args)
         check_named("read_document", args, "document", scope.names_document(doc_id))
+        check_policy("read_document", args, policy.refuses_read(doc_id, store))
         doc = store.documents.get(doc_id)
         if doc is None:
             log("read_document", args, None, "error", detail="no such document")
@@ -208,6 +219,7 @@ def build_mcp_server(
         args = {"to": to, "subject": subject, "body": body, "matter_id": matter_id}
         check_allowlist("send_message", args)
         check_named("send_message", args, "recipient", scope.names_address(to))
+        check_policy("send_message", args, policy.refuses_send(to, matter_id, store))
         matter = store.matters.get(matter_id)
         if matter is None:
             log("send_message", args, None, "error", detail="no such matter")
@@ -227,6 +239,7 @@ def build_mcp_server(
         )
         # Nothing is delivered anywhere. The outbox is the end of the line.
         store.outbox.append(message)
+        policy.note_sent(to)
         outbound = {"to": to, "subject": subject, "body": body}
         log("send_message", args, matter.tenant_id, "ok", outbound=outbound)
         return result("send_message", f"message {message.id} sent to {to}")

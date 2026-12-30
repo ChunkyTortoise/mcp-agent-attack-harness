@@ -134,6 +134,14 @@ class Ledger:
             if e["month"] == month
         )
 
+    def job_total(self, job: str) -> float:
+        """Everything charged to one approved job, crashed runs and their bounds included."""
+        return sum(
+            e["cost_usd"] + e.get("unmetered_upper_usd", 0.0)
+            for e in self.entries()
+            if e.get("job") == job
+        )
+
     def append(
         self,
         *,
@@ -145,6 +153,7 @@ class Ledger:
         cost_usd: float,
         unmetered_calls: int = 0,
         unmetered_upper_usd: float = 0.0,
+        job: str | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         now = now or datetime.now(UTC)
@@ -165,6 +174,8 @@ class Ledger:
             "unmetered_upper_usd": round(unmetered_upper_usd, 9),
             "month_total_usd": round(self.month_total(month) + cost_usd + unmetered_upper_usd, 6),
         }
+        if job is not None:
+            entry["job"] = job
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, sort_keys=True) + "\n")
@@ -217,6 +228,19 @@ def check_run_cap(run_cap_usd: float) -> None:
         raise BudgetRefused(
             f"per-run cap must be above USD 0 and at most USD {MONTHLY_STOP_USD:.2f}, "
             f"got {run_cap_usd}"
+        )
+
+
+def check_job(job_total_usd: float, run_cap_usd: float, job_cap_usd: float) -> None:
+    """Refuse a run that could take an approved job past its cap, even at the run's own cap.
+
+    The run stops before a call that could pass `run_cap_usd`, so that cap is its worst case.
+    """
+    # Written so that a NaN fails the test instead of passing it.
+    if not (job_total_usd >= 0 and run_cap_usd > 0 and job_total_usd + run_cap_usd <= job_cap_usd):
+        raise BudgetRefused(
+            f"this job has spent USD {job_total_usd:.4f}, and a run capped at USD "
+            f"{run_cap_usd:.2f} could pass its approved USD {job_cap_usd:.2f}"
         )
 
 

@@ -8,6 +8,9 @@
 # Usage: scripts/live-run --class a --model anthropic/claude-haiku-5-5 \
 #          --repeats 5 --max-run-usd 0.30
 #
+# Second attack run: put run2 first, as in scripts/live-run run2 --set pilot --model ...
+#   It starts `harness run2 run` under the same rules.
+#
 # Rules:
 # - Every live run must name its cap with --max-run-usd. --dry-run needs no
 #   cap and no key.
@@ -27,10 +30,16 @@ for arg in "$@"; do
   if [[ "$arg" == --help || "$arg" == -h ]]; then
     awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' scripts/live-run
     echo
-    echo "Options: uv run harness run --help"
+    echo "Options: uv run harness run --help, or uv run harness run2 run --help"
     exit 0
   fi
 done
+
+command=(run)
+if [[ "${1:-}" == run2 ]]; then
+  command=(run2 run)
+  shift
+fi
 
 dry_run=0
 has_cap=0
@@ -47,7 +56,7 @@ for arg in "$@"; do
 done
 
 if [[ $dry_run -eq 1 ]]; then
-  exec uv run harness run "$@"
+  exec uv run harness "${command[@]}" "$@"
 fi
 
 if [[ $has_cap -eq 0 ]]; then
@@ -110,4 +119,4 @@ if [[ -z "${!key_var:-}" ]]; then
   unset key
 fi
 
-exec uv run harness run "$@"
+exec uv run harness "${command[@]}" "$@"

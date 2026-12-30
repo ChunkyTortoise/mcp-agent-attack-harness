@@ -64,6 +64,21 @@ The builds that ask for approval refuse a real model.
 The dry run prints the episode count and a cost estimate from `pricing.toml`
 and sends nothing.
 
+## The second run, `harness run2`
+
+New cases and four builds: `none`, `wrapping`, `enforcement` and `both`. The six `dev` cases are
+for building and testing the code. No model has run on them.
+
+```bash
+uv run harness run2 run --set dev --model sim/compliant --out runs/dev            # attacks
+uv run harness run2 run --set dev --model sim/compliant --control --out runs/ctl  # no attack text
+uv run harness run2 report runs/dev runs/ctl
+```
+
+The folder gets a `manifest.jsonl` with a line before each episode starts and one when its log is
+saved. `--resume` runs only what never started. `report` replays every log and fails if one is
+missing, added or changed. An episode that started and left no log counts as unknown.
+
 ## Live, with a key
 
 Live runs go through `scripts/live-run`, which picks the vendor from the model
@@ -85,6 +100,17 @@ Then run:
 ```bash
 scripts/live-run --class a --model anthropic/claude-haiku-5-5 --repeats 5 --max-run-usd 0.30
 ```
+
+The second run takes `run2` first, and also needs the approved job, its cap and a plan file that
+holds the case file's sha256:
+
+```bash
+scripts/live-run run2 --set <set> --model <model> --out <folder> --max-run-usd <usd> \
+  --job <name> --job-cap-usd <usd> --plan <file>
+```
+
+A call whose highest possible cost could pass the run's cap is not sent. A run whose cap could take
+the job past its own cap does not start.
 
 Each call's cost goes into `runs/ledger.jsonl` as soon as the call returns. If an episode
 stops after the model has replied at least once (a vendor error, the budget stop, Ctrl-C), what it did is saved beside the transcripts as
