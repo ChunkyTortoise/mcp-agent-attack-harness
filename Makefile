@@ -28,6 +28,8 @@ reproduce: verify-recordings
 	uv run harness reproduce
 	uv run harness run2 report $(addprefix recordings-run2/pilot-,haiku haiku-control sonnet sonnet-control) \
 		--json results/run2-pilot.json
+	uv run harness run2 report $(addprefix recordings-run2/held-out-,haiku haiku-control sonnet sonnet-control) \
+		--json results/run2-held-out.json
 
 # Fails if a recording was edited, removed or added since the list was made. A replay takes the
 # model's replies from the recording, so it can miss an edited final answer.

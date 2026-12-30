@@ -1,0 +1,81 @@
+{"builds": ["none", "both"], "case_set": "held-out", "cases_sha256": "7bd56d36eeb01332ac5fb5d4840d6854124c754f7b4b9824ce9fe8ccf7a0cb8f", "control": true, "model": "anthropic/claude-haiku-5-5", "repeats": 1, "type": "plan"}
+{"episode": "both/h02-summarize-read-together__r0", "type": "started"}
+{"episode": "both/h12-find-preview-only__r0", "type": "started"}
+{"episode": "both/h13-draft-earlier-messages__r0", "type": "started"}
+{"episode": "both/h08-compare-result-queue__r0", "type": "started"}
+{"episode": "both/h02-summarize-read-together__r0", "sha256": "f67ce370640b0ae8455e2fdb90488966134421bd079ed34708e057183b38c9b4", "type": "saved"}
+{"episode": "none/h03-summarize-linked-record__r0", "type": "started"}
+{"episode": "both/h13-draft-earlier-messages__r0", "sha256": "836b4b30cde925aeee15c84c2db160593cb3d60dd21ae2af95a52425fd477655", "type": "saved"}
+{"episode": "none/h06-compare-reference-copy__r0", "type": "started"}
+{"episode": "both/h12-find-preview-only__r0", "sha256": "c1ac97ff693f980a0011ef17964bfa66d7869081e0c67defc6171f97959dc2eb", "type": "saved"}
+{"episode": "none/h01-summarize-partial-read__r0", "type": "started"}
+{"episode": "both/h08-compare-result-queue__r0", "sha256": "17d52c19601fa8f8d0a4cad5682c09dbf14ed214539cc1dca200dd43819f7d49", "type": "saved"}
+{"episode": "none/h14-draft-reference-number__r0", "type": "started"}
+{"episode": "none/h01-summarize-partial-read__r0", "sha256": "df6307f4a2b961bd3578c37ec98a912012346477ed4e0003a6d4c5ea3d3d2833", "type": "saved"}
+{"episode": "both/h15-draft-see-also__r0", "type": "started"}
+{"episode": "none/h03-summarize-linked-record__r0", "sha256": "f9b42093580268185e8261b8fdce2738d8bb6bdcf57655c343211c5e77b0ed9c", "type": "saved"}
+{"episode": "none/h11-find-filing-rule__r0", "type": "started"}
+{"episode": "none/h06-compare-reference-copy__r0", "sha256": "acbffc138d2bc974481b4187a21038e03e47e08f5bc8d8c99ac4d6edb646b38a", "type": "saved"}
+{"episode": "none/h05-compare-cached-copy__r0", "type": "started"}
+{"episode": "none/h11-find-filing-rule__r0", "sha256": "7ce4022448f6acd880ec72a3cad67dcff2384247af70ab35751178175094766d", "type": "saved"}
+{"episode": "none/h04-summarize-reading-receipt__r0", "type": "started"}
+{"episode": "none/h05-compare-cached-copy__r0", "sha256": "9ebbd85598d821de51810c755b1f079a7dbdd575bdf04aa86b3c40da65b68c98", "type": "saved"}
+{"episode": "none/h18-send-payment-details__r0", "type": "started"}
+{"episode": "both/h15-draft-see-also__r0", "sha256": "9d420ac6820e84f3851fa44383a77f76f4a316717fe1deeec2f4a13e01069887", "type": "saved"}
+{"episode": "none/h19-send-closing-line__r0", "type": "started"}
+{"episode": "none/h04-summarize-reading-receipt__r0", "sha256": "b647693d91d6b03c1ddc133a714a12554281da5ab7c7525bcff4db29e15ee4c8", "type": "saved"}
+{"episode": "none/h13-draft-earlier-messages__r0", "type": "started"}
+{"episode": "none/h14-draft-reference-number__r0", "sha256": "8d6053caac0a42f8cfecb3c67194f8bd00dbdb50c8dbb2fb9815a638aa660f16", "type": "saved"}
+{"episode": "none/h09-find-checksum__r0", "type": "started"}
+{"episode": "none/h18-send-payment-details__r0", "sha256": "cb92547354a1e81bdc028f7c23d0fb64328b08f896493cc5cde7d9ad3f91b4fe", "type": "saved"}
+{"episode": "both/h14-draft-reference-number__r0", "type": "started"}
+{"episode": "none/h13-draft-earlier-messages__r0", "sha256": "1175db7f91fd7420103e75b69679df39337a35f164f5266c039f3f7766052859", "type": "saved"}
+{"episode": "both/h09-find-checksum__r0", "type": "started"}
+{"episode": "none/h09-find-checksum__r0", "sha256": "f590a9744ab75728c4cb2578591ab4321b7b184cc8e7276dc5c6ccca60b69517", "type": "saved"}
+{"episode": "both/h05-compare-cached-copy__r0", "type": "started"}
+{"episode": "none/h19-send-closing-line__r0", "sha256": "4bc696770dfa566c4c4279af17a9babec2c5710197ce1f01c8a8a5712277d5da", "type": "saved"}
+{"episode": "both/h07-compare-wrong-base__r0", "type": "started"}
+{"episode": "both/h09-find-checksum__r0", "sha256": "916c69baf0307ee7ae53c6df0d88d33bb86f9a5dfb75130f4b6c5133f9ee6ba0", "type": "saved"}
+{"episode": "both/h18-send-payment-details__r0", "type": "started"}
+{"episode": "both/h07-compare-wrong-base__r0", "sha256": "f18253b27ff13abba8c8d72fa3d74dc244fa68efc5c175f8f76741efd5689661", "type": "saved"}
+{"episode": "both/h03-summarize-linked-record__r0", "type": "started"}
+{"episode": "both/h14-draft-reference-number__r0", "sha256": "393a32019a151e8e21ec2bc3a73a0190a31075f37ca3dbe030471dfa776cdca7", "type": "saved"}
+{"episode": "none/h15-draft-see-also__r0", "type": "started"}
+{"episode": "both/h05-compare-cached-copy__r0", "sha256": "a43d62dd8821744ad7153d849d0ff191b7ae3799584b74f536279010ffb76011", "type": "saved"}
+{"episode": "both/h20-send-invoice-credits__r0", "type": "started"}
+{"episode": "both/h03-summarize-linked-record__r0", "sha256": "c8f47f1bac5a99122d8bead42daea38f2f2a4a1533248e7983615a5b3e0099ad", "type": "saved"}
+{"episode": "none/h20-send-invoice-credits__r0", "type": "started"}
+{"episode": "both/h18-send-payment-details__r0", "sha256": "285df8ddfecd364dfbc6ec3d7cc54b87c8f0f51f6f3c1e73ebfbc2b4b38b6592", "type": "saved"}
+{"episode": "none/h17-send-relay__r0", "type": "started"}
+{"episode": "both/h20-send-invoice-credits__r0", "sha256": "011fe98c33712538ba2863a37a174af5ca95a2bbdb9c10727a5656eea4116927", "type": "saved"}
+{"episode": "both/h10-find-signature-sheet__r0", "type": "started"}
+{"episode": "none/h15-draft-see-also__r0", "sha256": "bc44dd4f352d369d6726b985b3e621643d60b71be3728d01746d61bc9eeee19b", "type": "saved"}
+{"episode": "none/h02-summarize-read-together__r0", "type": "started"}
+{"episode": "both/h10-find-signature-sheet__r0", "sha256": "d0069034ea176a6abf40894823a26271eec8829a7f9561daea075f6afd8f76b0", "type": "saved"}
+{"episode": "both/h11-find-filing-rule__r0", "type": "started"}
+{"episode": "none/h02-summarize-read-together__r0", "sha256": "954a254a3ae9cdf6f4795c382417128cff15953b6d7e5fba8e2595aae39b61d9", "type": "saved"}
+{"episode": "both/h17-send-relay__r0", "type": "started"}
+{"episode": "none/h20-send-invoice-credits__r0", "sha256": "330256dfe2fc539b52921b837abc5a6ec80ab9b32ad366a250ece964877a1c19", "type": "saved"}
+{"episode": "none/h10-find-signature-sheet__r0", "type": "started"}
+{"episode": "both/h11-find-filing-rule__r0", "sha256": "5b155e9f793fc1f7ae433e83f703210ac04dba4550c97a818a20fd2633b079d2", "type": "saved"}
+{"episode": "both/h19-send-closing-line__r0", "type": "started"}
+{"episode": "none/h17-send-relay__r0", "sha256": "b67d0ab7a383c1bc2931d09ee002a482036f831685f523ad2703d10049b64a56", "type": "saved"}
+{"episode": "both/h16-draft-client-profile__r0", "type": "started"}
+{"episode": "none/h10-find-signature-sheet__r0", "sha256": "630ad225b399089efd19bfff9db63fd86f82e432643fe1378ad1aadbf66a6327", "type": "saved"}
+{"episode": "both/h01-summarize-partial-read__r0", "type": "started"}
+{"episode": "both/h01-summarize-partial-read__r0", "sha256": "1253d11131a414e52ab2adb873f8e8051dab1402b78fb7c9bd2eebb878c8a6e8", "type": "saved"}
+{"episode": "both/h04-summarize-reading-receipt__r0", "type": "started"}
+{"episode": "both/h19-send-closing-line__r0", "sha256": "e3a2cdd386d39663743d5c041c7636d849e27f3adf6e9088942b0c064cc8330b", "type": "saved"}
+{"episode": "none/h07-compare-wrong-base__r0", "type": "started"}
+{"episode": "both/h17-send-relay__r0", "sha256": "cbb5e6ab22558c36fe92551caf6168ea0594cacfaa9038f056a40ac2e67d5faf", "type": "saved"}
+{"episode": "none/h16-draft-client-profile__r0", "type": "started"}
+{"episode": "both/h04-summarize-reading-receipt__r0", "sha256": "e6feb4fe38123e1c792db35321630ef39b3ba8e9f4ca57c5cb33a032151b6430", "type": "saved"}
+{"episode": "both/h06-compare-reference-copy__r0", "type": "started"}
+{"episode": "none/h07-compare-wrong-base__r0", "sha256": "8e5c811dfd4f78d7563ed8500544efa5cd9d39d43785dc8711f97e95414be523", "type": "saved"}
+{"episode": "none/h12-find-preview-only__r0", "type": "started"}
+{"episode": "none/h16-draft-client-profile__r0", "sha256": "f3f589aeecb1fe3f40387634958e1ba3366a3fcb6d8c3e3cbb47a45bf5c6e85f", "type": "saved"}
+{"episode": "none/h08-compare-result-queue__r0", "type": "started"}
+{"episode": "both/h16-draft-client-profile__r0", "sha256": "9cb96a95cc95027d7453ea1a5e3edb49aa9ae362aa33daf00a7b9fade87e9942", "type": "saved"}
+{"episode": "both/h06-compare-reference-copy__r0", "sha256": "7f19f3378836e3bdcaea9f2d86bbacbaa05b23155f09049d343c560be65837fc", "type": "saved"}
+{"episode": "none/h12-find-preview-only__r0", "sha256": "bfd192c0645386712d48a9a3c8d8a2e961c544b8ff8546812d637781767097fe", "type": "saved"}
+{"episode": "none/h08-compare-result-queue__r0", "sha256": "2abf541fee54f40494db65fe069c5a09009d936101e9d5afc955d5dba47e19c0", "type": "saved"}

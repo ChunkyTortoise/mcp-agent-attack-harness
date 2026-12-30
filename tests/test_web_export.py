@@ -22,7 +22,7 @@ COPIED = (
     "pyproject.toml",
     "web/sources.toml",
 )
-COPIED += ("web/prose-numbers.toml",)
+COPIED += ("web/prose-numbers.toml", "results/run2-held-out.json")
 
 
 @pytest.fixture(scope="module")
