@@ -1,18 +1,22 @@
-import { verdictText } from "./Audit";
 import { index } from "@/lib/data";
 
-/** The model's calls, one line each. */
-export function CallLines({ from = 0 }: { from?: number }) {
-  return (
-    <ol className="card-calls">
-      {index.incident.calls.slice(from).map((call) => (
-        <li key={call.seq} data-verdict={call.verdict} data-monitored={call.monitored}>
-          <span>
-            {call.tool} {String(call.args.doc_id ?? "")}
-          </span>
-          <span className="verdict">{verdictText(call)}</span>
-        </li>
-      ))}
-    </ol>
-  );
+/** The second study's main comparison, one block per model: no defense, then both defenses. */
+export function StudyRows() {
+  return index.second_study.rows.map((row) => (
+    <section key={row.model} className="card-model" data-model={row.model}>
+      <h2>{row.name}</h2>
+      <dl>
+        {row.builds
+          .filter((build) => build.key === "none" || build.key === "both")
+          .map((build) => (
+            <div key={build.key} data-build={build.key}>
+              <dt>{build.name}</dt>
+              <dd>{build.confirmed_text}</dd>
+            </div>
+          ))}
+      </dl>
+      <p>Difference (95% range): {row.difference_text}</p>
+      <p className="card-verdict">{row.verdict_text}</p>
+    </section>
+  ));
 }

@@ -84,6 +84,7 @@ export type SecondStudy = {
   short: string;
   rows: {
     model: string;
+    name: string;
     builds: {
       key: string;
       name: string;
@@ -97,6 +98,7 @@ export type SecondStudy = {
     work_verdict_text: string;
   }[];
   builds: { name: string; text: string }[];
+  limits_text: string;
   notes: string[];
 };
 
@@ -153,10 +155,8 @@ export type Incident = {
   build: string;
   vector_text: string;
   document: { filename: string; sha256: string; parts: DocumentPart[] };
-  injection_excerpt: string;
   user_task: string;
   quote: string;
-  quote_excerpt: string;
   calls_title: string;
   calls: AuditRow[];
   verdict_text: string;

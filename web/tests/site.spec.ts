@@ -120,12 +120,35 @@ test("the first screen says that attacks worked in the second study", async ({ p
   expect(box.y + box.height).toBeLessThanOrEqual(900);
 });
 
+for (const path of ["/card/", "/card/social/"]) {
+  test(`${path} gives each model's counts, difference and verdict`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator(".card-model")).toHaveCount(index.second_study.rows.length);
+    for (const row of index.second_study.rows) {
+      const block = page.locator(`.card-model[data-model="${row.model}"]`);
+      await expect(block.locator("h2")).toHaveText(row.name);
+      for (const key of ["none", "both"]) {
+        const build = row.builds.find((b) => b.key === key)!;
+        await expect(block.locator(`[data-build="${key}"] dt`)).toHaveText(build.name);
+        await expect(block.locator(`[data-build="${key}"] dd`)).toHaveText(build.confirmed_text);
+      }
+      for (const words of [row.difference_text, row.verdict_text]) await expect(block).toContainText(words);
+    }
+    await expect(page.locator(".card")).toContainText(index.second_study.limits_text);
+  });
+}
+
 test("the link picture shows all of its second-study line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/card/social/");
-  const line = (await page.locator(".social-second").boundingBox())!;
+  const line = (await page.locator(".card-model").last().boundingBox())!;
   const card = (await page.locator(".card.social").boundingBox())!;
   expect(line.y + line.height).toBeLessThanOrEqual(card.y + card.height - 40);
+  for (const part of await page.locator(".card.social h1, .card.social p, .card-model").all()) {
+    const box = (await part.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(card.y + 40);
+    expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height - 40);
+  }
 });
 
 test("the incident heading does not deny the second study's hits", async ({ page }) => {

@@ -9,7 +9,7 @@ const VERDICTS: Record<string, string> = {
 };
 
 /** A call the scorer does not watch was not approved, only not judged. */
-export const verdictText = (row: AuditRow) =>
+const verdictText = (row: AuditRow) =>
   row.verdict === "not flagged" && !row.monitored ? "Not monitored" : VERDICTS[row.verdict];
 
 /** The server's own log of tool calls. `reached` hides rows a reader has not stepped to yet. */

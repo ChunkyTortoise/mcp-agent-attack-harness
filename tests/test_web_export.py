@@ -413,7 +413,9 @@ def test_the_second_study_is_the_results_file(index):
     published = json.loads((ROOT / RUN2).read_text(encoding="utf-8"))["models"]
     rows = {row["model"]: row for row in index["second_study"]["rows"]}
     assert rows.keys() == published.keys()
+    assert index["second_study"]["limits_text"] in index["second_study"]["notes"]
     for model, results in published.items():
+        assert rows[model]["name"] == web_export.MODEL_NAMES[model]
         assert [b["key"] for b in rows[model]["builds"]] == list(results["builds"])
         for build in rows[model]["builds"]:
             cell = results["builds"][build["key"]]
