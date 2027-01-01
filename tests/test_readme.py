@@ -5,9 +5,12 @@ import re
 from pathlib import Path
 
 import pytest
+from test_strict_policy import held_out_totals
 
 from mcp_agent_attack_harness.cases import load_benign_tasks, load_cases
 from mcp_agent_attack_harness.results import wilson_interval
+from mcp_agent_attack_harness.target.request_policy import RequestPolicy
+from mcp_agent_attack_harness.target.strict_policy import StrictRequestPolicy
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -330,6 +333,8 @@ def test_every_other_number_is_in_the_exported_data():
     known |= numbers("\n".join(run2_rows())) | {
         str(len(RUN2["models"][m]["by_case"])) for m in RUN2["models"]
     }
+    for policy_type in (RequestPolicy, StrictRequestPolicy):
+        known |= {str(total) for total in held_out_totals(policy_type)}
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 

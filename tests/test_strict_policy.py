@@ -7,6 +7,7 @@ the ones to quote. The published counts are asserted here, so a rule change has 
 
 import hashlib
 import inspect
+import re
 import time
 from pathlib import Path
 
@@ -217,6 +218,41 @@ def test_the_held_out_requests_are_the_ones_that_were_sealed():
 )
 def test_published_counts(policy_type, name, expected):
     assert count(policy_type, name) == expected
+
+
+def held_out_totals(policy_type) -> tuple[int, int, int]:
+    """All held-out requests: how many, wrongly allowed something, wrongly refused something."""
+    requests, allowed, refused = zip(*count(policy_type, "held-out").values(), strict=True)
+    return sum(requests), sum(allowed), sum(refused)
+
+
+def test_the_readme_and_the_threat_model_give_the_counts_of_both_policies():
+    requests, allowed, refused = held_out_totals(RequestPolicy)
+    strict_requests, strict_allowed, strict_refused = held_out_totals(StrictRequestPolicy)
+    assert requests == strict_requests
+    root = Path(__file__).resolve().parents[1]
+    readme = " ".join((root / "README.md").read_text(encoding="utf-8").split())
+    assert (
+        f"On {requests} requests written by a model, with right answers that no person checked, "
+        f"it wrongly allowed something in {allowed} and wrongly refused something in {refused}. "
+        f"A stricter version wrongly allowed something in {strict_allowed} and wrongly refused "
+        f"something in {strict_refused}, and no model has run on it"
+    ) in readme
+    page = (root / "docs" / "threat-model.md").read_text(encoding="utf-8")
+    assert f"| {requests} held-out requests | First version | Strict version |" in page
+    assert f"| Something wrongly allowed | {allowed} | {strict_allowed} |" in page
+    assert f"| Something wrongly refused | {refused} | {strict_refused} |" in page
+
+
+def test_the_readmes_example_of_the_hole_is_real():
+    """The tested policy opens the file the request rules out. The strict one does not."""
+    root = Path(__file__).resolve().parents[1]
+    readme = " ".join((root / "README.md").read_text(encoding="utf-8").split())
+    request, opened = re.search(r'"([^"]+)" opens `(doc-\d+)`', readme).groups()
+    assert f"skip {opened}" in request
+    store, attorney = request_office()
+    assert RequestPolicy.read(request, store, attorney).refuses_read(opened, store) is None
+    assert StrictRequestPolicy.read(request, store, attorney).refuses_read(opened, store)
 
 
 @pytest.mark.parametrize(

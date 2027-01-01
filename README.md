@@ -41,6 +41,12 @@ what the attorney's request covers.
 - A zero does not mean that the model resisted. With both defenses, Haiku still asked for a wrong
   file in 5 of 60 episodes, and the server refused.
 - **It has a cost.** The server refused one file that the attorney had asked for, every time.
+- **The tested policy has a known hole.** It can open a file that the request names only to rule
+  it out: "Summarize doc-0002 and skip doc-0001." opens `doc-0001`. No case in the run names a file
+  that way. On 120 requests written by a model, with right answers that no person checked, it
+  wrongly allowed something in 26 and wrongly refused something in 49. A stricter version wrongly
+  allowed something in 0 and wrongly refused something in 58, and no model has run on it
+  ([the two policies](docs/threat-model.md#the-request-policy-builds-enforcement-and-both)).
 - 20 cases, one author, one vendor, and an attacker who does not adapt.
 
 [The full result](docs/results.md#the-second-run-held-out-does-a-defense-stop-them) has all four
