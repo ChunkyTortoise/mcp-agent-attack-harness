@@ -13,12 +13,13 @@ import sys
 from pathlib import Path
 
 MANIFEST = "recordings.sha256"
-FOLDERS = ("recordings", "recordings-unscored")
+# Every top-level folder with such a name, so that a new study's recordings cannot be left out.
+FOLDERS = "recordings*"
 SUFFIXES = (".json", ".jsonl")
 
 
 def hashes(root: Path) -> dict[str, str]:
-    files = (p for folder in FOLDERS for p in (root / folder).rglob("*") if p.suffix in SUFFIXES)
+    files = (p for p in root.glob(f"{FOLDERS}/**/*") if p.suffix in SUFFIXES)
     return {
         p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(files)
