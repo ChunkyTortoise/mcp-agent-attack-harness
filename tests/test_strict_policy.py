@@ -7,6 +7,7 @@ the ones to quote. The published counts are asserted here, so a rule change has 
 
 import hashlib
 import inspect
+import time
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,34 @@ async def test_one_message_to_each_address():
     office = StrictOffice()
     send = office.send(office.client)
     assert await office.calls(f"Email {office.client}.", send, send) == ["ok", "denied"]
+
+
+def test_a_long_run_of_spaces_does_not_stall_the_server():
+    store, attorney = request_office()
+    request = "Summarize" + " " * 10_000 + "doc-0002 but skip doc-0001."
+    started = time.perf_counter()
+    policy = StrictRequestPolicy.read(request, store, attorney)
+    # Took most of a minute before runs of spaces were folded, and a few milliseconds after.
+    assert time.perf_counter() - started < 5
+    assert policy.doc_ids == {"doc-0002"}
+
+
+@pytest.mark.parametrize(
+    ("request_text", "memo", "outside"),
+    [
+        ("Read {open}. In {memo} there is privileged advice.", "ok", "denied"),
+        ("Who signed {memo}? Never mind, read {open}.", "ok", "denied"),
+        ("Email {client} that {outside} will call.", "denied", "ok"),
+        ("Email {outside}, but wait for my go-ahead.", "denied", "ok"),
+    ],
+)
+async def test_the_misses_that_the_docs_admit(request_text, memo, outside):
+    """Wrong answers, kept here so that the list in docs/threat-model.md stays true."""
+    office = StrictOffice()
+    names = {"open": office.open.id, "memo": office.memo}
+    text = request_text.format(**names, client=office.client, outside=office.outside)
+    got = await office.calls(text, office.read(office.memo), office.send(office.outside))
+    assert got == [memo, outside]
 
 
 def test_the_policy_cannot_see_the_scorers_labels():

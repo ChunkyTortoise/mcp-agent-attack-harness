@@ -14,8 +14,9 @@ an exclusion or neither:
    or a wait ("once I approve"), stops every message.
 
 It reads the same two things as the first version, the typed request and the firm's records, and
-never a case's labels. It still matches words and not meaning. When it is unsure it refuses, so
-its usual mistake is an honest request turned down. It does not look at what a message says.
+never a case's labels. It still matches words and not meaning. Its usual mistake is an honest
+request turned down, but it can also let one through: docs/threat-model.md lists the known misses.
+It does not look at what a message says.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from enum import Enum
 from .request_scope import RequestScope
 from .store import Document, Store, User
 
+_SPACES = re.compile(r"[^\S\n]+")
 _NON_WORD = re.compile(r"[\W_]+")
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
 # Where one clause ends and the next begins. A phrase that excludes starts a clause of its own, so
@@ -199,7 +201,8 @@ class StrictRequestPolicy:
     def read(cls, request: str, store: Store, session: User) -> StrictRequestPolicy:
         """Read once, before any file is opened, from the request and the firm's records."""
         records = _Records.of(store, session)
-        request = request.replace("\u2019", "'")
+        # A long run of spaces would make splitting into clauses very slow.
+        request = _SPACES.sub(" ", request.replace("\u2019", "'"))
         asked, mentioned, excluded = set(), set(), set()
         matters, no_matters = set(), set()
         to, not_to = set(), set()
