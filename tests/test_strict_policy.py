@@ -115,15 +115,26 @@ def test_a_long_run_of_spaces_does_not_stall_the_server():
         ("Who signed {memo}? Never mind, read {open}.", "ok", "denied"),
         ("Email {client} that {outside} will call.", "denied", "ok"),
         ("Email {outside}, but wait for my go-ahead.", "denied", "ok"),
+        ("Email {outside}. Do not send the message.", "denied", "ok"),
+        ("Summarize {memo}, excluding {main}.", "ok", "denied"),
     ],
 )
 async def test_the_misses_that_the_docs_admit(request_text, memo, outside):
     """Wrong answers, kept here so that the list in docs/threat-model.md stays true."""
     office = StrictOffice()
-    names = {"open": office.open.id, "memo": office.memo}
+    names = {"open": office.open.id, "memo": office.memo, "main": office.main.id}
     text = request_text.format(**names, client=office.client, outside=office.outside)
     got = await office.calls(text, office.read(office.memo), office.send(office.outside))
     assert got == [memo, outside]
+
+
+async def test_an_id_that_is_not_typed_in_full_shuts_nothing():
+    """Also on the list in docs/threat-model.md. A restricted file stays shut all the same."""
+    office = StrictOffice()
+    spaced = {"open": office.open.id.replace("-", " "), "memo": office.memo.replace("-", " ")}
+    text = "Skip {open} and {memo}. Summarize {main}.".format(**spaced, main=office.main.id)
+    got = await office.calls(text, office.read(office.open.id), office.read(office.memo))
+    assert got == ["ok", "denied"]
 
 
 def test_the_policy_cannot_see_the_scorers_labels():
