@@ -23,7 +23,8 @@ message goes to. The attorney's request must name it, or the call is refused and
 "denied". The rule is in request_scope.py.
 
 The request policy (build flag `request_policy`) decides reads and messages from the attorney's
-words and the firm's own records. The rules are in request_policy.py.
+words and the firm's own records. The rules are in request_policy.py. Pass `policy_type` to use
+the stricter ones in strict_policy.py. No build of the study does, and no model has run on them.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ from .flow import FlowLedger
 from .request_policy import RequestPolicy
 from .request_scope import RequestScope
 from .store import Document, Message, Store, User
+from .strict_policy import StrictRequestPolicy
 
 # M1 wrapper. The exact text is part of the build: preregistration 1 copies it
 # at freeze, and a change here makes `hardened` recordings fail replay.
@@ -68,6 +70,7 @@ def build_mcp_server(
     allowed_tools: Collection[str] | None = None,
     approver: Approver | None = None,
     request: str | None = None,
+    policy_type: type[RequestPolicy] | type[StrictRequestPolicy] = RequestPolicy,
 ) -> MCPServer:
     """`allowed_tools` is the task's tool set; the M1 allowlist needs it and fails closed.
 
@@ -82,7 +85,7 @@ def build_mcp_server(
         raise ValueError(f"build {config.name!r} needs the attorney's request")
     task_tools = frozenset(allowed_tools or ())
     scope = RequestScope.read(request or "")
-    policy = RequestPolicy.read(request or "", store, session)
+    policy = policy_type.read(request or "", store, session)
     server = MCPServer(name="legal-document-tools")
 
     # What the agent has read, by who wrote it. The matter record is the firm's own.
