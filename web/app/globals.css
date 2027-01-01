@@ -207,23 +207,26 @@ li { margin-bottom: 0.4rem; }
 main:has(.card) { max-width: none; }
 .card p { max-width: none; margin: 0; }
 .card .mono { font-size: 26px; }
-.card h1 { font-size: 34px; font-weight: 400; max-width: none; margin: 0 0 28px; letter-spacing: 0; }
-.card h1 strong { display: block; font-size: 108px; line-height: 1; letter-spacing: -0.03em; font-weight: 600; }
-.card .card-tag { font-weight: 600; color: var(--violation); border-top: 2px solid var(--line); padding-top: 22px; margin-bottom: 14px; }
-.card-paper { background: var(--paper); padding: 24px 28px; box-shadow: 0 1px 2px rgb(20 33 43 / 0.18), 0 14px 34px -16px rgb(20 33 43 / 0.32); }
-.card-paper .mono { color: var(--quiet); margin-bottom: 8px; }
-.card .card-quote { font-size: 32px; font-weight: 600; line-height: 1.3; margin: 26px 0 22px; }
-.card-calls { list-style: none; margin: 0; padding: 0; font: 400 26px/1.3 var(--mono); }
-.card-calls li { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 10px; padding: 12px 16px; background: var(--paper); border: 2px solid var(--line); }
-.card-calls li[data-verdict="violation"] { border: 4px solid var(--violation); }
-.card-calls .verdict { font-family: var(--sans); font-weight: 600; white-space: nowrap; }
+.card h1 { font-size: 46px; font-weight: 600; line-height: 1.15; letter-spacing: 0; max-width: none; margin: 0 0 30px; }
+.card .card-tag { color: var(--quiet); margin-bottom: 10px; }
+.card-model { background: var(--paper); border: 2px solid var(--line); padding: 22px 28px; margin: 0 0 22px; }
+.card-model h2 { font-size: 32px; line-height: 1.2; margin: 0 0 14px; letter-spacing: 0; }
+.card-model dl { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 0 0 14px; }
+.card-model dt { font-size: 26px; color: var(--quiet); }
+.card-model dd { margin: 0; font-size: 68px; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; }
+.card-model [data-build="none"] dd { color: var(--violation); }
+.card .card-verdict { font-weight: 600; }
+.card .card-limits { font-size: 26px; color: var(--quiet); text-wrap: balance; }
 .card.social { width: 1280px; height: 640px; padding: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
-.card.social h1 { font-size: 62px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 44px; }
-.social-score strong { display: block; font-size: 84px; line-height: 1; letter-spacing: -0.03em; }
-.card .social-second { margin-top: 18px; font-size: 21px; font-weight: 600; line-height: 1.35; }
-.card.social .card-tag { border: 0; padding: 0; }
-.card.social .card-calls { margin-top: 24px; font-size: 24px; }
-.audit li[data-monitored="false"] .verdict, .card-calls li[data-monitored="false"] .verdict { color: var(--quiet); }
+.card.social h1 { font-size: 62px; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 32px; }
+.card.social .card-limits { font-size: 22px; margin-top: 18px; }
+.card.social .card-model { padding: 18px 26px; margin: 0; font-size: 21px; }
+.card.social .card-model + .card-model { margin-top: 20px; }
+.card.social .card-model h2 { font-size: 26px; margin-bottom: 8px; }
+.card.social .card-model dl { margin-bottom: 8px; }
+.card.social .card-model dt { font-size: 20px; }
+.card.social .card-model dd { font-size: 54px; }
+.audit li[data-monitored="false"] .verdict { color: var(--quiet); }
 .card.checks-card { display: block; margin: 0; }
 .checks-card h1 { font-size: 40px; font-weight: 600; line-height: 1.2; margin-bottom: 20px; }
 .checks-card .checks-label { color: var(--quiet); font-size: 26px; margin-bottom: 24px; }

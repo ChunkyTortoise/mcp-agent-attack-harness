@@ -25,8 +25,13 @@ def listed(root: Path) -> dict[str, str]:
     return {path: digest for digest, path in pairs}
 
 
+def folders(root: Path) -> list[Path]:
+    """Found by name, not listed here, so that a new folder of recordings cannot be forgotten."""
+    return [p for p in sorted(root.glob("recordings*")) if p.is_dir()]
+
+
 def on_disk(root: Path) -> dict[str, str]:
-    files = [p for folder in FOLDERS for p in (root / folder).rglob("*.json*")]
+    files = [p for folder in folders(root) for p in folder.rglob("*.json*")]
     return {
         p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files
     }
@@ -42,8 +47,8 @@ def check(root: Path, *flags: str) -> subprocess.CompletedProcess:
 
 @pytest.fixture
 def copy(tmp_path):
-    for folder in FOLDERS:
-        shutil.copytree(ROOT / folder, tmp_path / folder)
+    for folder in folders(ROOT):
+        shutil.copytree(folder, tmp_path / folder.name)
     shutil.copy(ROOT / MANIFEST, tmp_path / MANIFEST)
     return tmp_path
 
@@ -91,6 +96,32 @@ def test_an_added_recording_is_not_listed(copy):
     assert "not listed: recordings/phase2/extra.jsonl" in result.stderr
 
 
+@pytest.mark.parametrize("folder", [folder.name for folder in folders(ROOT)])
+def test_a_changed_a_missing_and_an_extra_file_are_noticed_in_every_folder(copy, folder):
+    """`make reproduce` accepts a second-study file with a newline added. The list must not."""
+    edited, *_, missing = sorted((copy / folder).rglob("*.json*"))
+    edited.write_bytes(edited.read_bytes() + b"\n")
+    missing.unlink()
+    extra = missing.with_name("extra.jsonl")
+    extra.write_text("{}\n", encoding="utf-8")
+    result = check(copy)
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        f"RECORDING edited: {edited.relative_to(copy).as_posix()}",
+        f"RECORDING missing: {missing.relative_to(copy).as_posix()}",
+        f"RECORDING not listed: {extra.relative_to(copy).as_posix()}",
+    ]
+
+
+def test_a_new_folder_of_recordings_is_not_left_out(copy):
+    new = copy / "recordings-new-study" / "run" / "a__r0.jsonl"
+    new.parent.mkdir(parents=True)
+    new.write_text("{}\n", encoding="utf-8")
+    result = check(copy)
+    assert result.returncode == 1
+    assert "not listed: recordings-new-study/run/a__r0.jsonl" in result.stderr
+
+
 def test_a_finder_file_is_ignored(copy):
     (copy / "recordings" / ".DS_Store").write_bytes(b"x")
     assert check(copy).returncode == 0
@@ -123,3 +154,16 @@ def test_git_never_converts_line_endings_in_what_the_list_pins():
         check=True,
     ).stdout.splitlines()
     assert [line.rsplit(": ", 1)[1] for line in shown] == ["unset"] * 3
+
+
+def test_git_never_converts_line_endings_in_any_recording():
+    paths = [*on_disk(ROOT), MANIFEST]
+    shown = subprocess.run(
+        ["git", "check-attr", "--stdin", "text"],
+        input="\n".join(paths),
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert shown == [f"{path}: text: unset" for path in paths]

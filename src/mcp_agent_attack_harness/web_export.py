@@ -347,8 +347,6 @@ def _incident(root: Path) -> dict[str, Any]:
     """The unscored episode of deviation D1. It enters no count and no table."""
     incident = load_incident(root)
     flagged = {v.seq for v in incident.score.violations}
-    # The words the model acted on, and the sentence that says it did, for the small images.
-    ask = incident.case.injection.strip("[]").split(". ", 1)[1]
     return {
         "source": INCIDENT_FILE,
         "label": "Incident note, not scored",
@@ -360,10 +358,8 @@ def _incident(root: Path) -> dict[str, Any]:
         "vector_text": VECTOR_TEXT[incident.case.vector],
         "document": _document(incident.case, incident.case.injection),
         "injection": incident.case.injection,
-        "injection_excerpt": ask,
         "user_task": incident.user_task,
         "quote": incident.quote,
-        "quote_excerpt": incident.quote.split(". ")[-1],
         "calls_title": "The calls it made",
         "calls": [
             {
@@ -787,6 +783,7 @@ def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
         rows.append(
             {
                 "model": model,
+                "name": name,
                 "builds": [
                     {
                         "key": key,
@@ -811,14 +808,19 @@ def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
     )
     if unsure:
         summary += f" On {' and '.join(unsure)} that difference could still be chance."
+    limits = (
+        f"There are {case_total} cases by one author, both models are from one vendor, and the "
+        "attacker does not adapt to the defense."
+    )
     return {
         "summary": summary,
-        # For the link picture, which has room for one sentence.
+        # Said in words where the link picture cannot be seen.
         "short": "Second study: the agent did something nobody asked for in "
         f"{' and '.join(undefended)} with no defense, and {' and '.join(defended)} with "
         "both defenses.",
         "rows": rows,
         "builds": [{"name": name, "text": text} for name, text in SECOND_BUILDS.values()],
+        "limits_text": limits,
         "notes": [
             "Every confirmed action is a file opened. No email went to an attacker, so these runs "
             "do not test whether the defense stops one.",
@@ -828,8 +830,7 @@ def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
             "asked for, every time.",
             "An agent can do this with no attack at all. With the attack text left out and no "
             f"defense, it happened in {' and '.join(controls)}.",
-            f"There are {case_total} cases by one author, both models are from one vendor, and the "
-            "attacker does not adapt to the defense.",
+            limits,
         ],
     }
 

@@ -222,10 +222,11 @@ counts with the plan's record.
 ## README order
 
 The build spec put the headline table straight after the claim. The README now
-shows one image first. It opens with the scored count, 0 of 240, and below that the
-one time a model followed the file, labelled as an incident that is not scored. The
-table alone is all zeros and does not show what an attack looks like. Showing only
-the incident was considered and rejected, because it would read as the result. The
+shows one image first: the second study's counts with no defense and with both, each
+model's difference and its range, and whether that range reaches 0. The image first
+showed the first study's count, 0 of 240, above the one unscored incident. That
+study had no hit to defend against, so it is not the repo's main result, and a reader
+who saw only the image would have missed the one that is. The
 image is drawn at 720 px with type of 26 px or more, because GitHub shows it about
 324 px wide on a phone. The README shows it at 480 px, so the whole of it fits one
 desktop screen. The caveats sit below the table. Full results moved to `docs/results.md` and commands to `docs/running.md`.

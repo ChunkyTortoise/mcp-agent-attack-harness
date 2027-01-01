@@ -10,7 +10,7 @@ import { index } from "@/lib/data";
 // Set SITE_URL at build time once the site has an address. Without it there is no absolute image link to give.
 const site = process.env.SITE_URL;
 const title = "Can an uploaded file hijack an AI agent?";
-const image = { url: "/social.png", width: 1280, height: 640, alt: `${title} ${index.headline.score.k_of_n_text} ${index.headline.score.label}.` };
+const image = { url: "/social.png", width: 1280, height: 640, alt: `${title} ${index.second_study.short}` };
 
 export const metadata: Metadata = {
   metadataBase: site ? new URL(site) : undefined,

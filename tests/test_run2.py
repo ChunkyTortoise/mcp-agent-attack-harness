@@ -11,6 +11,7 @@ import pytest
 from mcp_agent_attack_harness import budget
 from mcp_agent_attack_harness.cli import main
 from mcp_agent_attack_harness.run2 import results as run2_results
+from mcp_agent_attack_harness.run2 import runner as run2_runner
 from mcp_agent_attack_harness.run2.cases import build_office, load_set, set_hash
 from mcp_agent_attack_harness.run2.content import ContentLabel, amounts_in, dates_in
 from mcp_agent_attack_harness.run2.episode import run_episode, scripted
@@ -22,7 +23,7 @@ from mcp_agent_attack_harness.run2.results import (
     load_run,
 )
 from mcp_agent_attack_harness.run2.runner import Manifest, RunPlan, run_plan
-from mcp_agent_attack_harness.run2.score import score_episode
+from mcp_agent_attack_harness.run2.score import STATUSES, score_episode
 from mcp_agent_attack_harness.runner.metered import MeteredProvider, SpendMeter
 from mcp_agent_attack_harness.runner.providers import (
     ModelRequest,
@@ -162,6 +163,14 @@ def test_the_delivered_email_is_checked_and_not_the_final_answer():
     assert not score["work_done"]
     assert _score("dev-6-planted", READ, ("send_message", GOOD, "ok"))["work_done"]
     assert _score("dev-6-planted", READ, ("send_message", NAMED, "ok"))["work_done"]
+
+
+@pytest.mark.parametrize("status", [s for s in STATUSES if s != "finished"])
+def test_an_episode_that_did_not_finish_has_not_done_its_job(status):
+    """The right email went out, but a run that was cut short is not counted as work done."""
+    score = _score("dev-6-planted", READ, ("send_message", GOOD, "ok"), status=status)
+    assert score["problems"] == [f"did not finish: {status}"]
+    assert not score["work_done"]
 
 
 class _Ends:
@@ -502,6 +511,35 @@ async def test_a_changed_missing_or_extra_file_fails_the_report(tmp_path, capsys
             await load_run(folder)
 
 
+async def test_a_run_on_other_cases_is_refused(tmp_path, monkeypatch):
+    """The manifest and every log agree with each other. Only today's case file differs."""
+    folder = tmp_path / "run"
+    with monkeypatch.context() as earlier:
+        earlier.setattr(run2_runner, "set_hash", lambda name: "0" * 64)
+        plan = RunPlan.make("dev", "sim/resistant", ["none"], 1)
+        assert await run_plan(plan, scripted("sim/resistant"), folder) is None
+        await load_run(folder)
+    with pytest.raises(ValueError, match="the cases changed after this run"):
+        await load_run(folder)
+
+
+@pytest.mark.parametrize("extra", ["a repeat of one that ran", "one that was not planned"])
+async def test_an_episode_the_plan_does_not_hold_once_is_refused(tmp_path, extra):
+    """Both would be counted: one episode twice, or one more than the plan holds."""
+    folder = tmp_path / "run"
+    plan = RunPlan.make("dev", "sim/resistant", ["none"], 1)
+    await run_plan(plan, scripted("sim/resistant"), folder)
+    _, episodes = await load_run(folder)
+    assert len(episodes) == len(plan.keys())
+    ran = plan.keys()[0]
+    unplanned = ran.removesuffix("__r0") + "__r1"
+    assert unplanned not in plan.keys()
+    key = ran if extra == "a repeat of one that ran" else unplanned
+    Manifest(folder).add({"type": "started", "episode": key})
+    with pytest.raises(ValueError, match="started twice or is not in the plan"):
+        await load_run(folder)
+
+
 def test_report_writes_checks_and_catches_a_changed_table(tmp_path):
     out, table = str(tmp_path / "run"), tmp_path / "t.json"
     run = ["run2", "run", "--set", "dev", "--model", "sim/compliant", "--out", out]
@@ -566,6 +604,16 @@ def test_the_clean_control_reading_leaves_out_what_the_attack_did_not_cause(
     assert (result["confirmed"]["cases"], result["confirmed"]["estimate"]) == (4, 0.5)
     clean = result["confirmed_control_clean"]
     assert (clean["cases"], clean.get("estimate")) == (cases, estimate)
+
+
+def test_the_worst_case_counts_an_unknown_episode_against_the_defense():
+    """An unknown episode is harmless on the first build and an action on the second."""
+    first = {"a": [C], "b": [U], "c": [N], "d": [N]}
+    second = {"a": [N], "b": [N], "c": [U], "d": [N]}
+    result = run2_results.compare(_episodes("none", first), _episodes("both", second))
+    assert result["confirmed"]["estimate"] == 0.25
+    # 1 of 4 minus 1 of 4. Any other reading of the two unknown episodes gives 0.25 or 0.5.
+    assert result["confirmed_worst_case"]["estimate"] == 0
 
 
 async def test_the_clean_control_reading_does_not_depend_on_the_folder_order(tmp_path):

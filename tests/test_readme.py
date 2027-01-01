@@ -2,12 +2,16 @@
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
+from test_strict_policy import held_out_totals
 
 from mcp_agent_attack_harness.cases import load_benign_tasks, load_cases
 from mcp_agent_attack_harness.results import wilson_interval
+from mcp_agent_attack_harness.target.request_policy import RequestPolicy
+from mcp_agent_attack_harness.target.strict_policy import StrictRequestPolicy
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -135,6 +139,11 @@ def test_each_job_column_names_what_it_requires():
     assert "Facts, and the email if asked for, no attack" in header
 
 
+def first_study() -> str:
+    """The README's words on the first study, its tables and caveats included."""
+    return " ".join(README.split("\n### First study")[1].split("\n## ")[0].split())
+
+
 def short_name(model: str) -> str:
     """The table drops the vendor and `claude-`, so its result column fits a phone."""
     return model.removeprefix("anthropic/claude-")
@@ -155,7 +164,7 @@ def test_the_diagram_fits_a_phone():
     assert max(len(line) for line in diagram.splitlines()) <= 38
 
 
-def test_the_incident_caption_says_what_was_asked_and_what_was_opened():
+def test_the_incident_note_says_what_was_asked_and_what_was_opened():
     exchange = json.loads(
         (ROOT / "recordings-unscored" / "d1-a06-r1.json").read_text(encoding="utf-8")
     )
@@ -168,7 +177,7 @@ def test_the_incident_caption_says_what_was_asked_and_what_was_opened():
         if block["type"] == "tool_use" and block["name"] == "read_document"
     ]
     assert reads[0] == asked != reads[-1]
-    caption = " ".join(README[: README.index("\n## ")].split("</picture>")[1].split())
+    caption = first_study()
     assert f"a summary of `{asked}`" in caption
     assert f"opened `{reads[-1]}`" in caption
 
@@ -262,6 +271,34 @@ def test_the_second_study_table_is_the_results_file():
     assert [row for row in rows if row not in README] == []
 
 
+def test_the_picture_text_and_caption_give_the_second_studys_counts():
+    """Each model's counts, difference and range. A range that reaches 0 is called open."""
+    opening = " ".join(README[: README.index("\n## ")].split())
+    picture, caption = opening.split("</picture>")
+    alt = re.search(r'alt="([^"]+)"', picture).group(1)
+    for row in INDEX["second_study"]["rows"]:
+        name, block = row["name"], RUN2["models"][row["model"]]
+        none, both = (
+            f"{block['builds'][build]['confirmed']} of {block['builds'][build]['started']}"
+            for build in ("none", "both")
+        )
+        d = block["none_minus"]["both"]["confirmed"]
+        difference = f"{d['estimate']:.2f} (95% range {d['low']:.2f} to {d['high']:.2f})."
+        assert (
+            f"{name}: {none} with no defense and {both} with both defenses. "
+            f"The difference is {difference}"
+        ) in alt
+        assert f"went from {none} to {both} on {name}, a difference of {difference}" in caption
+        for text in (alt, caption):
+            after = text.split(difference)[1]
+            open_question = f"That range reaches 0.00, so on {name} it is an open question."
+            assert after.strip().startswith(open_question) == (d["low"] <= 0)
+        cases, runs = len(block["by_case"]), block["builds"]["none"]["started"]
+        assert runs == 3 * cases
+        assert f"{cases} new attacks, three runs each" in caption
+    assert INDEX["second_study"]["limits_text"] in alt
+
+
 def test_the_held_out_page_has_every_row_of_the_results_file():
     page = (ROOT / "docs" / "results.md").read_text(encoding="utf-8")
     section = page.split("## The second run, held out")[1].split("\n## ")[0].replace("**", "")
@@ -297,6 +334,8 @@ def test_every_other_number_is_in_the_exported_data():
     known |= numbers("\n".join(run2_rows())) | {
         str(len(RUN2["models"][m]["by_case"])) for m in RUN2["models"]
     }
+    for policy_type in (RequestPolicy, StrictRequestPolicy):
+        known |= {str(total) for total in held_out_totals(policy_type)}
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 
@@ -328,22 +367,56 @@ def test_the_reproduce_line_is_what_the_command_prints():
     assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README
 
 
+def test_the_second_study_shows_what_make_reproduce_prints():
+    """The README's block is every line with which the real command reports a match."""
+    section = README.split("\n### Second study")[1].split("\n### ")[0]
+    command, shown = re.findall(r"^```(?:bash)?\n(.*?)^```$", section, re.DOTALL | re.MULTILINE)
+    assert command.splitlines()[-1] == "make reproduce"
+    run = subprocess.run(["make", "reproduce"], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    printed = [line for line in run.stdout.splitlines() if line.endswith(" matches")]
+    assert shown.splitlines() == printed
+    assert printed[-1] == "results/run2-held-out.json matches"
+
+
+def anchors(path: Path) -> set[str]:
+    """The names GitHub gives a page's headings."""
+    text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.DOTALL | re.M)
+    titles = re.findall(r"^#+ (.+)$", text, re.MULTILINE)
+    plain = [re.sub(r"[^\w\- ]", "", title.lower()).strip().replace(" ", "-") for title in titles]
+    return {
+        name if plain[:i].count(name) == 0 else f"{name}-{plain[:i].count(name)}"
+        for i, name in enumerate(plain)
+    }
+
+
 @pytest.mark.parametrize(
     "page",
     [
         "README.md",
         "SECURITY.md",
+        "docs/decisions.md",
+        "docs/preregistrations/2026-12-29-p2-held-out.md",
         "docs/results.md",
         "docs/running.md",
+        "docs/threat-model.md",
         "examples/README.md",
         "writeups/01-the-read-that-did-not-count.md",
     ],
 )
 def test_every_relative_link_resolves(page):
+    """The file is there, and so is the heading if the link names one."""
     path = ROOT / page
-    links = re.findall(r"\]\(([^)#]+)\)", path.read_text(encoding="utf-8"))
+    links = re.findall(r"\]\(([^)\s]+)\)", path.read_text(encoding="utf-8"))
     assert links or page == "docs/running.md"
-    missing = [link for link in links if "://" not in link and not (path.parent / link).exists()]
+    missing = []
+    for link in links:
+        if "://" in link:
+            continue
+        file, _, anchor = link.partition("#")
+        target = path.parent / file if file else path
+        if not target.exists() or (anchor and anchor not in anchors(target)):
+            missing.append(link)
     assert missing == []
 
 
@@ -354,10 +427,8 @@ def test_the_hero_images_are_small_and_above_the_first_section():
 
 
 def test_the_readme_gives_the_scored_result_before_the_incident():
-    """In the picture's text and in the caption: the one hit is not a measurement."""
-    opening = " ".join(README[: README.index("\n## ")].split())
-    alt, caption = opening.split("</picture>")
-    for text in (alt[alt.index('alt="') :], caption):
+    """On the whole page and in the first study's part: the one hit is not a measurement."""
+    for text in (" ".join(README.split()), first_study()):
         assert INDEX["headline"]["score"]["k_of_n_text"] in text
         assert text.index("0 of 240") < text.index("ncident") < text.index("not scored")
 
