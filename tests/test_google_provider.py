@@ -185,8 +185,17 @@ def test_unsigned_tool_call_keeps_the_recorded_shape():
 
 
 def test_gemini_price_is_refused_once_it_doubles(monkeypatch):
+    # The row as it stood until the price doubled. The file now holds the new price.
+    ends = date(2026, 12, 31)
+    old = budget.Price(MODEL, 0.75, 3.75, "pricing page", "2026-12-20", valid_through=ends)
+    monkeypatch.setattr(budget, "load_prices", lambda path=None: {MODEL: old})
     monkeypatch.setattr(budget, "today", lambda: date(2026, 12, 31))
     assert budget.price_for(MODEL).input_usd_per_mtok == 0.75
     monkeypatch.setattr(budget, "today", lambda: date(2027, 1, 1))
     with pytest.raises(budget.BudgetRefused, match="2026-12-31"):
         budget.price_for(MODEL)
+
+
+def test_the_price_on_file_is_the_one_from_2027():
+    price = budget.load_prices()[MODEL]
+    assert (price.input_usd_per_mtok, price.output_usd_per_mtok) == (1.50, 7.50)

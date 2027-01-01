@@ -6,7 +6,7 @@ import json
 import multiprocessing
 import socket
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -343,6 +343,8 @@ def test_dry_run_prints_the_priced_estimate_and_writes_nothing(
     monkeypatch.setattr(
         budget, "load_prices", lambda path=None: {**real_prices, pricey.model: pricey}
     )
+    # A row may carry an end date. This test is about the sum, so it must not fail on that day.
+    monkeypatch.setattr(budget, "today", lambda: date.min)
     prices = budget.load_prices()
     episodes = len(load_cases("a")) * 5  # default --repeats
     ledger = tmp_path / "ledger.jsonl"
