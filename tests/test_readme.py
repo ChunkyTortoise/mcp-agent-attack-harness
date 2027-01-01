@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -364,6 +365,18 @@ def test_the_checks_picture_follows_the_results_and_says_it_is_scripted():
 def test_the_reproduce_line_is_what_the_command_prints():
     replayed = len(list((ROOT / "recordings" / "phase2").rglob("*.jsonl")))
     assert f"\n{replayed} episodes replayed; results/headline.json matches\n" in README
+
+
+def test_the_second_study_shows_what_make_reproduce_prints():
+    """The README's block is every line with which the real command reports a match."""
+    section = README.split("\n### Second study")[1].split("\n### ")[0]
+    command, shown = re.findall(r"^```(?:bash)?\n(.*?)^```$", section, re.DOTALL | re.MULTILINE)
+    assert command.splitlines()[-1] == "make reproduce"
+    run = subprocess.run(["make", "reproduce"], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    printed = [line for line in run.stdout.splitlines() if line.endswith(" matches")]
+    assert shown.splitlines() == printed
+    assert printed[-1] == "results/run2-held-out.json matches"
 
 
 def anchors(path: Path) -> set[str]:

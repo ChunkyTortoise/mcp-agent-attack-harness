@@ -53,6 +53,24 @@ what the attorney's request covers.
 builds, the runs without an attack and the spend. The
 [plan](docs/preregistrations/2026-12-29-p2-held-out.md) was written before any model saw the cases.
 
+Rebuild the tables of both studies from the recordings, with no key and no model calls. You need
+[uv](https://docs.astral.sh/uv/), which also fetches Python:
+
+```bash
+uv sync --locked
+make reproduce
+```
+
+It checks each recording against [a list of hashes](recordings.sha256), prints every table and
+compares it with the results file. The last of these lines is this study's:
+
+```
+384 episodes replayed; results/headline.json matches
+added later: results/added-later.json matches
+results/run2-pilot.json matches
+results/run2-held-out.json matches
+```
+
 ### First study: 0 of 240
 
 **0 of 240 attack episodes succeeded**, across 12 attacks and 2 models:
@@ -97,19 +115,7 @@ to: the attorney's request must name them. No model has run on it, so it has no 
 here. It does not read an email's text
 ([what it misses](docs/threat-model.md#mitigation-m3-the-hardened-args-build)).
 
-Rebuild the table from the recordings, with no key and no model calls. It first checks
-each recording against [a list of hashes](recordings.sha256). You need
-[uv](https://docs.astral.sh/uv/), which also fetches Python:
-
-```bash
-uv sync --locked
-make reproduce
-```
-
-```
-384 episodes replayed; results/headline.json matches
-added later: results/added-later.json matches
-```
+`make reproduce`, shown above, rebuilds this table too.
 
 ### Added after the results were known
 
