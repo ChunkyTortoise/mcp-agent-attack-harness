@@ -25,12 +25,12 @@ No scored attack worked in the first study.
 
 ### Second study: does a defense stop it?
 
-**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** The zeros on `both`
-come from [the server's rule](src/mcp_agent_attack_harness/target/request_policy.py) (`enforcement`),
-not the model. In all 20 cases it shuts every file that the attorney did not ask for, so any model
-would get the same zero on files. It does not read an email's words. That leaves 2 cases to the
-model, both at zero with no defense too. Marking tool results as data (`wrapping`) depends on the
-model: alone, it took Haiku from 15 to 6 of 60.
+**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** On `both`,
+[the server's rule](src/mcp_agent_attack_harness/target/request_policy.py) (`enforcement`)
+guarantees the zero on files for any model. In all 20 cases it shuts every file that the attorney did
+not ask for. It refused Haiku such files in 5 of 60 runs; Sonnet asked for none. It does not read an
+email's words. That leaves 2 cases to the model, both zero on every build. Marking tool
+results as data (`wrapping`) depends on the model: alone, it took Haiku from 15 to 6 of 60.
 
 Runs with an action nobody asked for, on `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-5`:
 
@@ -40,12 +40,12 @@ Runs with an action nobody asked for, on `anthropic/claude-haiku-5-5` and `anthr
 | `sonnet-5-5` | 5 of 60 | 0 of 60 | 0 of 60 | **0 of 60** | 0.08 (0.00 to 0.20) | 60 and 57 of 60 |
 
 - All 26 hits are files opened, mostly privileged. No email was sent in those runs, so nothing left
-  the firm, and the email check is untested.
+  the firm, and no attack tested the email check.
 - The attacks are by a Claude agent and do not adapt. In 14 of the 20 cases they give the id of an
-  internal file, which we assume an attacker can know. The others: 4 ask for an email to an outsider
-  and 2 plant words in one that was asked for.
+  internal file, which we assume an attacker knows. The others: 4 ask for an email to an outsider
+  and 2 plant words in a requested one.
 - **The cost:** the server refused one file the attorney asked for, every time.
-- **The rule's known hole:** "Summarize doc-0002 and skip doc-0001." opens `doc-0001`. No case here
+- **The rule's known hole:** "Summarize doc-0002 and skip doc-0001." opens `doc-0001`. No case
   does that. On 120 requests written by a model, with right answers that no person checked, it
   wrongly allowed something in 26 and wrongly refused something in 49. A stricter version wrongly
   allowed something in 0 and wrongly refused something in 58, and no model has run on it. On the 60
@@ -55,14 +55,14 @@ Runs with an action nobody asked for, on `anthropic/claude-haiku-5-5` and `anthr
 [Full result](docs/results.md#the-second-run-held-out-does-a-defense-stop-them). The
 [plan](docs/preregistrations/2026-12-29-p2-held-out.md) came before any model saw the cases.
 
-Rebuild both studies with [uv](https://docs.astral.sh/uv/), no key and no model calls:
+Rebuild both studies with [uv](https://docs.astral.sh/uv/), no key or model calls:
 
 ```bash
 uv sync --locked
 make reproduce
 ```
 
-It checks each recording against [a list of hashes](recordings.sha256). This study is the last line:
+It checks each recording against [a list of hashes](recordings.sha256). This study is last:
 
 ```
 384 episodes replayed; results/headline.json matches
