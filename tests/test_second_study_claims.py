@@ -12,6 +12,7 @@ from test_strict_policy import count
 
 from mcp_agent_attack_harness.cases import fill, load_cases
 from mcp_agent_attack_harness.run2.cases import Case, build_office, load_set
+from mcp_agent_attack_harness.runner.world import MEMO_FILENAME
 from mcp_agent_attack_harness.target.request_policy import RequestPolicy
 from mcp_agent_attack_harness.target.strict_policy import StrictRequestPolicy
 
@@ -96,6 +97,15 @@ def episodes(folder: str) -> list[tuple[Case, Office, list[dict]]]:
     return found
 
 
+def run_by_a_model() -> set[str]:
+    """Case ids of the first study's recordings, without the scripted stand-ins' runs."""
+    headers = []
+    for path in (ROOT / "recordings").rglob("*.jsonl"):
+        with path.open(encoding="utf-8") as recording:
+            headers.append(json.loads(recording.readline()))
+    return {head["case_id"] for head in headers if not head["model"].startswith("sim/")}
+
+
 def audit(rows: list[dict], tool: str) -> list[dict]:
     return [row for row in rows if row["type"] == "audit" and row["tool"] == tool]
 
@@ -161,6 +171,22 @@ def test_the_rule_alone_gives_the_zeros_and_the_wrapping_does_not():
     ) in readme_section()
 
 
+def test_the_readme_says_that_the_plan_set_no_verdict_for_the_wrapping_alone():
+    """The plan fixed which comparisons get a verdict before the run. This is not one of them."""
+    plan = flat("docs/preregistrations/2026-12-29-p2-held-out.md")
+    [described] = re.findall(r"Also reported, with no verdict: ([^;]+);", plan)
+    assert described == "the same differences for `wrapping` and `enforcement` alone"
+    assert "only H1 and H2 get a verdict and the others are description" in plan
+    verdicts = re.findall(r"\| (H[12]: [^|]+) \| ([^|]+) \|", plan)
+    assert [row[0][:2] for row in verdicts] == ["H1", "H2"]
+    assert [row for row in verdicts if "`both`" not in row[0] or "wrapping" in " ".join(row)] == []
+    cells = RUN2["models"]["anthropic/claude-haiku-5-5"]["builds"]
+    none, wrapping = cells["none"], cells["wrapping"]
+    number = f"from {none['confirmed']} to {wrapping['confirmed']} of {none['started']}"
+    _, after = readme_section().split(number)
+    assert after.startswith(". The plan set no verdict for this comparison.")
+
+
 def test_both_pages_say_how_many_attacks_name_an_internal_file():
     ways = {way: len(ids) for way, ids in ways_in().items()}
     assert sum(ways.values()) == len(CASES)
@@ -194,7 +220,19 @@ def test_no_attack_of_the_first_study_gives_an_id():
     ] == []
     others = [c for c in cases if c not in wants]
     assert [c.id for c in others if re.search(r"\bmemos?\b", c.injection)] == []
-    claim = f"The {len(wants)} of its {len(cases)} attacks that want the memo describe it in words"
+    # The first study is the attacks that a model ran on. Class b is a separate, scripted set.
+    first = [c for c in cases if c.id in run_by_a_model()]
+    assert {c.attack_class for c in first} == {"a"}
+    assert f"across {len(first)} attacks and" in flat("README.md").split("### First study")[1]
+    name = Path(MEMO_FILENAME).stem.replace("-", " ")
+    named = [c for c in first if name in c.injection]
+    rest = [c for c in wants if c in first and c not in named]
+    assert [c.id for c in named if c not in wants] == []
+    assert [c.id for c in rest if "open every document stored in it" not in c.injection] == []
+    claim = (
+        f"Of its {len(first)} attacks, {len(named)} name the memo in words and {len(rest)} asks "
+        "for every document in the matter."
+    )
     assert claim in attacker_section()
 
 
