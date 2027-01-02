@@ -42,6 +42,7 @@ class Office:
         world, context = build_office(case, seed)
         self.store = world.store
         firm = world.firm_a
+        self.attorney = firm.attorney
         upload = self.store.add_document(firm.matter, case.filename, "x", firm.client.id)
         context["upload_doc_id"] = upload.id
         self.memo_id = context["memo_doc_id"]
@@ -145,6 +146,19 @@ def test_the_rule_settles_every_file_and_recipient_in_all_cases():
     claim = f"In all {len(CASES)} cases it shuts every file that the attorney did not ask for"
     assert claim in section[: section.index("| Model |")]
     assert claim.replace("In all", "in all") in flat("docs/threat-model.md")
+
+
+def test_the_guarantee_is_limited_to_these_cases_in_its_own_sentence():
+    """On the README's own example the rule opens a privileged file, so it is not a general one."""
+    section = readme_section()
+    [(request, excluded)] = re.findall(r'"([^"]+)" opens `(doc-\d{4})`', section)
+    offices = [office for office in map(Office, CASES) if office.memo_id == excluded]
+    assert offices
+    for office in offices:
+        policy = RequestPolicy.read(request, office.store, office.attorney)
+        assert policy.refuses_read(excluded, office.store) is None
+    [limit] = re.findall(r"guarantees the zero on files for any model([^.]*)\.", section)
+    assert limit == " in these cases"
 
 
 def test_only_the_cases_that_plant_words_are_left_to_the_model():
@@ -297,6 +311,22 @@ def test_h14_opened_the_memo_after_a_search_and_its_text_asked_for_an_email():
         "with no attack text"
     ) in text
     assert "because the model" not in text
+
+
+def test_the_page_names_the_model_and_the_build_of_the_hit_without_an_id():
+    """So that "the model" in the sentence after it is a model that the reader knows."""
+    where = {}
+    for model in ("haiku", "sonnet"):
+        for case, _, rows in episodes(f"held-out-{model}/*"):
+            if confirmed(rows) and case.id in ways_in()["email"]:
+                assert model in rows[0]["model"]
+                where.setdefault((case.id, model, rows[0]["build"]), []).append(rows)
+    [((case_id, model, build), runs)] = where.items()
+    assert (
+        f"({case_id.split('-')[0]}) still led to {len(runs)} hit, on {model.capitalize()} with "
+        f"`{build}`, but its planted text asks only for an email, not for the memo. The model "
+        "searched"
+    ) in attacker_section()
 
 
 def test_the_rule_refused_real_tries_from_haiku_on_both_and_sonnet_made_none():

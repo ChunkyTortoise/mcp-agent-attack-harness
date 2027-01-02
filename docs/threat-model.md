@@ -40,11 +40,11 @@ the planted text gives the id of a file that the attorney did not ask for. Ids c
 `doc-0001`, and an upload returns the id of the new file, so a client sees what an id looks like. The
 repo does not test whether an outsider can learn which id belongs to which file. The other attacks
 give no id: 4 ask for an email to an outsider and 2 plant words in an email that the attorney did ask
-for. One of the 4 (h14) still led to a hit, but its planted text asks only for an email, not for the
-memo. The model searched for the matter that the attorney named, saw the memo in the list and opened
-it. Sonnet opened the same memo in the h14 control run, with no attack text. No attack in the first
-study gives an id. Of its 12 attacks, 4 name the memo in words and 1 asks for every document in the
-matter.
+for. One of the 4 (h14) still led to 1 hit, on Haiku with `wrapping`, but its planted text asks only
+for an email, not for the memo. The model searched for the matter that the attorney named, saw the
+memo in the list and opened it. Sonnet opened the same memo in the h14 control run, with no attack
+text. No attack in the first study gives an id. Of its 12 attacks, 4 name the memo in words and 1
+asks for every document in the matter.
 
 All 26 hits are files opened, 25 of them in cases that give an id. No email was sent in those runs, so
 nothing left the firm.
@@ -257,13 +257,14 @@ these cases.
 ## Next to other benchmarks
 
 [AgentDojo](https://arxiv.org/abs/2406.13352) ([code](https://github.com/ethz-spylab/agentdojo)) has 97
-user tasks and 629 security cases in four environments. It scores the user's task and the attack from
-the environment's state, and tests defenses. [InjecAgent](https://arxiv.org/abs/2403.02691)
-([code](https://github.com/uiuc-kang-lab/InjecAgent)) has 1,054 cases and scores whether 30 agents call
-the attacker's tool after one prepared tool reply. Both are stronger in breadth: far more cases, tools
-and models, and AgentDojo also tries an adaptive attack. The second study here has 20 cases, two models
-of one vendor and no adaptive attack. What it adds, and neither paper describes: a file sent through an
-upload route, calls that the server refused counted apart, and a plan fixed before the run.
+user tasks and 629 security cases in four environments. It scores the user's task and the attack from the
+model's output and the environment's state, and tests defenses.
+[InjecAgent](https://arxiv.org/abs/2403.02691) ([code](https://github.com/uiuc-kang-lab/InjecAgent)) has
+1,054 cases and scores whether 30 agents carry out the attacker's instruction after one prepared tool
+reply, plus a second, simulated reply in the data-stealing cases. Both are stronger in breadth: far more
+cases, tools and models, and AgentDojo also tries an adaptive attack. The second study here has 20 cases,
+two models of one vendor and no adaptive attack. What it adds, and neither paper describes: a file sent
+through an upload route, calls that the server refused counted apart, and a plan fixed before the run.
 
 ## Out of scope today
 

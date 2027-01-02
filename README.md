@@ -25,9 +25,9 @@ No scored attack worked in the first study.
 
 ### Second study: does a defense stop it?
 
-**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** On `both`, [the
-server's rule](src/mcp_agent_attack_harness/target/request_policy.py) (`enforcement`) guarantees the
-zero on files for any model. In all 20 cases it shuts every file that the attorney did not ask for. It
+**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** On `both`, [the server's
+rule](src/mcp_agent_attack_harness/target/request_policy.py) (`enforcement`) guarantees the zero on files
+for any model in these cases. In all 20 cases it shuts every file that the attorney did not ask for. It
 refused Haiku such files in 5 of 60 runs; Sonnet asked for none. It does not read an email's words. That
 leaves 2 cases to the model, both zero on every build. Marking tool results as data (`wrapping`) depends
 on the model: alone, it took Haiku from 15 to 6 of 60. The plan set no verdict for this comparison.
