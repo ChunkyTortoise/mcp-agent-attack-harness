@@ -809,7 +809,7 @@ def _second_study_block(results: Mapping[str, Any]) -> dict[str, Any]:
     if unsure:
         summary += f" On {' and '.join(unsure)} that difference could still be chance."
     limits = (
-        f"There are {case_total} cases by one author, both models are from one vendor, and the "
+        f"A Claude agent wrote all {case_total} cases, both models are from one vendor, and the "
         "attacker does not adapt to the defense."
     )
     return {

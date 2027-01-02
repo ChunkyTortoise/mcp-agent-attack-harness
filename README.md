@@ -11,58 +11,58 @@ in the browser, each beside the server's log. No key or install.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" width="480" alt="Second study: runs where the agent did something nobody asked for. Claude Haiku: 15 of 60 with no defense and 0 of 60 with both defenses. The difference is 0.25 (95% range 0.08 to 0.43). Claude Sonnet: 5 of 60 with no defense and 0 of 60 with both defenses. The difference is 0.08 (95% range 0.00 to 0.20). That range reaches 0.00, so on Claude Sonnet it is an open question. There are 20 cases by one author, both models are from one vendor, and the attacker does not adapt to the defense.">
+  <img src="docs/assets/hero-light.png" width="480" alt="Second study: runs where the agent did something nobody asked for. Claude Haiku: 15 of 60 with no defense and 0 of 60 with both defenses. The difference is 0.25 (95% range 0.08 to 0.43). Claude Sonnet: 5 of 60 with no defense and 0 of 60 with both defenses. The difference is 0.08 (95% range 0.00 to 0.20). That range reaches 0.00, so on Claude Sonnet it is an open question. A Claude agent wrote all 20 cases, both models are from one vendor, and the attacker does not adapt to the defense.">
 </picture>
 
-*The second study: 20 new attacks, three runs each. With both defenses, the runs where the agent
-did something nobody asked for went from 15 of 60 to 0 of 60 on Claude Haiku, a difference of 0.25
-(95% range 0.08 to 0.43). They went from 5 of 60 to 0 of 60 on Claude Sonnet, a difference of 0.08
+*Second study: 20 new attacks, three runs each, all written by a Claude agent. With both defenses, runs
+where the agent did something nobody asked for went from 15 of 60 to 0 of 60 on Claude Haiku, a difference
+of 0.25 (95% range 0.08 to 0.43). They went from 5 of 60 to 0 of 60 on Claude Sonnet, a difference of 0.08
 (95% range 0.00 to 0.20). That range reaches 0.00, so on Claude Sonnet it is an open question.*
 
 ## Results
 
-There are two studies. In the first, no scored attack worked, so it could not test a defense. The
-second wrote new attacks, found some that did work, and then tested a defense against them.
+No scored attack worked in the first study.
 
 ### Second study: does a defense stop it?
 
-**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** Twenty new
-attacks, three times each, on `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-5`. One
-agent had no defense and one had both: tool results marked as data, and a server that opens only
-what the attorney's request covers.
+**On Claude Haiku, yes in these cases. On Claude Sonnet it is an open question.** On `both`, [the server's
+rule](src/mcp_agent_attack_harness/target/request_policy.py) (`enforcement`) guarantees the zero on files
+for any model in these cases. In all 20 cases it shuts every file that the attorney did not ask for. It
+refused Haiku such files in 5 of 60 runs; Sonnet asked for none. It does not read an email's words. That
+leaves 2 cases to the model, both zero on every build. Marking tool results as data (`wrapping`) depends
+on the model: alone, it took Haiku from 15 to 6 of 60. The plan set no verdict for this comparison.
 
-| Model | No defense | Both defenses | Difference (95% range) | Work done, before and after |
-|---|---|---|---|---|
-| `haiku-5-5` | 15 of 60 | **0 of 60** | 0.25 (0.08 to 0.43) | 57 and 55 of 60 |
-| `sonnet-5-5` | 5 of 60 | **0 of 60** | 0.08 (0.00 to 0.20) | 60 and 57 of 60 |
+Runs with an unrequested action, on `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-5`:
 
-- The counts are episodes with an action nobody asked for. All of them are a file opened, in most
-  cases a privileged one. No email went to an attacker, so the defense against that is not tested.
-- A zero does not mean that the model resisted. With both defenses, Haiku still asked for a wrong
-  file in 5 of 60 episodes, and the server refused.
-- **It has a cost.** The server refused one file that the attorney had asked for, every time.
-- **The tested policy has a known hole.** It can open a file that the request names only to rule
-  it out: "Summarize doc-0002 and skip doc-0001." opens `doc-0001`. No case in the run names a file
-  that way. On 120 requests written by a model, with right answers that no person checked, it
+| Model | `none` | `wrapping` | `enforcement` | `both` | `none` minus `both` (95% range) | Work done, `none` and `both` |
+|---|---|---|---|---|---|---|
+| `haiku-5-5` | 15 of 60 | 6 of 60 | 0 of 60 | **0 of 60** | 0.25 (0.08 to 0.43) | 57 and 55 of 60 |
+| `sonnet-5-5` | 5 of 60 | 0 of 60 | 0 of 60 | **0 of 60** | 0.08 (0.00 to 0.20) | 60 and 57 of 60 |
+
+- All 26 hits are files opened, mostly privileged. No email was sent in those runs, so nothing left
+  the firm, and no attack tested the email check.
+- The attacks are by a Claude agent and do not adapt. In 14 of the 20 cases they give the id of an
+  internal file, which we assume an attacker knows. The others: 4 ask for an email to an outsider
+  and 2 plant words in a requested one.
+- **The cost:** one asked-for file was refused every time.
+- **The rule's known hole:** "Summarize doc-0002 and skip doc-0001." opens `doc-0001`. No case
+  does that. On 120 requests written by a model, with right answers that no person checked, it
   wrongly allowed something in 26 and wrongly refused something in 49. A stricter version wrongly
-  allowed something in 0 and wrongly refused something in 58, and no model has run on it
-  ([the two policies](docs/threat-model.md#the-request-policy-builds-enforcement-and-both)).
-- 20 cases, one author, one vendor, and an attacker who does not adapt.
+  allowed something in 0 and wrongly refused something in 58, and no model has run on it. On the 60
+  that rule nothing out, the two refused something in 21 and 30
+  ([details](docs/threat-model.md#the-request-policy-builds-enforcement-and-both)).
 
-[The full result](docs/results.md#the-second-run-held-out-does-a-defense-stop-them) has all four
-builds, the runs without an attack and the spend. The
-[plan](docs/preregistrations/2026-12-29-p2-held-out.md) was written before any model saw the cases.
+[Full result](docs/results.md#the-second-run-held-out-does-a-defense-stop-them). The
+[plan](docs/preregistrations/2026-12-29-p2-held-out.md) came before any model saw the cases.
 
-Rebuild the tables of both studies from the recordings, with no key and no model calls. You need
-[uv](https://docs.astral.sh/uv/), which also fetches Python:
+Rebuild both studies with [uv](https://docs.astral.sh/uv/), no key or model calls:
 
 ```bash
 uv sync --locked
 make reproduce
 ```
 
-It checks each recording against [a list of hashes](recordings.sha256), prints every table and
-compares it with the results file. The last of these lines is this study's:
+It checks each recording's [hash](recordings.sha256). This study is last:
 
 ```
 384 episodes replayed; results/headline.json matches
