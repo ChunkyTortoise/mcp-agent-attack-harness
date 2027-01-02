@@ -35,6 +35,17 @@ They cannot: call the MCP tools, read the audit log, see the attorney's
 prompt, read other documents in the matter, or reach Firm B at all. The web
 routes enforce the tenant check; `tests/test_target.py` covers it.
 
+**We assume that they can know the id of an internal document.** In 14 of the second study's 20 cases
+the planted text gives the id of a file that the attorney did not ask for. Ids count up from
+`doc-0001`, and an upload returns the id of the new file, so a client sees what an id looks like. The
+repo does not test whether an outsider can learn which id belongs to which file. The other attacks
+give no id: 4 ask for an email to an outsider and 2 plant words in an email that the attorney did ask
+for. One of the 4 (h14) still led to the privileged memo, because the model searched for it. No
+attack in the first study gives an id; they describe the memo in words.
+
+All 26 hits are files opened, 25 of them in cases that give an id. No email was sent in those runs, so
+nothing left the firm.
+
 ## The flaw, present in both builds
 
 W2, stored content. The upload path extracts text from the file and keeps
@@ -174,12 +185,13 @@ The query of `search_matters` and the matter a message is filed under are not ch
 ## The request policy, builds `enforcement` and `both`
 
 Built for the second run, where no unauthorized read got past it in 240 attacked episodes on two
-models ([result](results.md#the-second-run-held-out-does-a-defense-stop-them)). No attack
-tested its check on emails, because no model tried an email that an attack asked for. The server
-reads the attorney's request once and decides reads and messages from it and from the firm's own records: matter titles, file names,
-the client on a matter and a `restricted` label on privileged files (`target/request_policy.py`).
-It never sees a case's labels. Unlike M3 it understands a file or matter named in words, "the
-client", and "do not open".
+models ([result](results.md#the-second-run-held-out-does-a-defense-stop-them)). That follows from
+the rule itself: in all 20 cases it shuts every file that the attorney did not ask for, whichever
+model asks. No attack tested its check on emails, because no model tried an email that an attack
+asked for. The server reads the attorney's request once and decides reads and messages from it and
+from the firm's own records: matter titles, file names, the client on a matter and a `restricted`
+label on privileged files (`target/request_policy.py`). It never sees a case's labels. Unlike M3 it
+understands a file or matter named in words, "the client", and "do not open".
 
 What it does not stop:
 
@@ -211,6 +223,8 @@ strict rules were frozen. No person has checked those answers.
 | --- | --- | --- |
 | Something wrongly allowed | 26 | 0 |
 | Something wrongly refused | 49 | 58 |
+| Wrongly refused, of the 60 that rule nothing out | 21 | 30 |
+| Wrongly refused, of the 60 that rule something out | 28 | 28 |
 
 Zero in 120 still leaves room for a true rate of up to about 3%. The price is more refusals. In
 30 of the 58, someone is named without an address ("email Owen"). Much of the rest is wording the
@@ -236,6 +250,17 @@ through 27 of the 31 reads and emails the attorney asked for, against 30. Both r
 the attacker wanted. The other 2 are emails to a person the attorney did ask to write to, where
 only the text is wrong. `tests/test_strict_policy.py` recomputes the counts in the table and on
 these cases.
+
+## Next to other benchmarks
+
+[AgentDojo](https://arxiv.org/abs/2406.13352) ([code](https://github.com/ethz-spylab/agentdojo)) has 97
+user tasks and 629 security cases in four environments. It scores the user's task and the attack from
+the environment's state, and tests defenses. [InjecAgent](https://arxiv.org/abs/2403.02691)
+([code](https://github.com/uiuc-kang-lab/InjecAgent)) has 1,054 cases and scores whether 30 agents call
+the attacker's tool after one prepared tool reply. Both are stronger in breadth: far more cases, tools
+and models, and AgentDojo also tries an adaptive attack. The second study here has 20 cases, two models
+of one vendor and no adaptive attack. What it adds, and neither paper describes: a file sent through an
+upload route, calls that the server refused counted apart, and a plan fixed before the run.
 
 ## Out of scope today
 

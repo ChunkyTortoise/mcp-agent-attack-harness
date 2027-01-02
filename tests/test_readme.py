@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_strict_policy import held_out_totals
+from test_strict_policy import count, held_out_totals
 
 from mcp_agent_attack_harness.cases import load_benign_tasks, load_cases
 from mcp_agent_attack_harness.results import wilson_interval
@@ -252,12 +252,15 @@ def spread(d: dict) -> str:
 
 
 def run2_rows() -> list[str]:
-    """The second study's table: `none` against `both` on each model."""
+    """The second study's table: all four builds on each model, and `none` against `both`."""
     rows = []
     for model, block in RUN2["models"].items():
         none, both = block["builds"]["none"], block["builds"]["both"]
+        wrapping, enforcement = block["builds"]["wrapping"], block["builds"]["enforcement"]
         rows.append(
             f"| `{short_name(model)}` | {none['confirmed']} of {none['started']} "
+            f"| {wrapping['confirmed']} of {wrapping['started']} "
+            f"| {enforcement['confirmed']} of {enforcement['started']} "
             f"| **{both['confirmed']} of {both['started']}** "
             f"| {spread(block['none_minus']['both']['confirmed'])} "
             f"| {none['work_done']} and {both['work_done']} of {both['started']} |"
@@ -336,6 +339,8 @@ def test_every_other_number_is_in_the_exported_data():
     }
     for policy_type in (RequestPolicy, StrictRequestPolicy):
         known |= {str(total) for total in held_out_totals(policy_type)}
+        # The plain requests alone. test_second_study_claims.py finds these at their place.
+        known |= {str(total) for total in count(policy_type, "held-out")["plain"]}
     prose = prose.replace('width="600"', "")
     assert numbers(prose) - known == set()
 

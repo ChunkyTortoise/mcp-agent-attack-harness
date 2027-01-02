@@ -2490,13 +2490,13 @@
     "text": "The two together. The plan's main comparison is this against no defense."
    }
   ],
-  "limits_text": "There are 20 cases by one author, both models are from one vendor, and the attacker does not adapt to the defense.",
+  "limits_text": "A Claude agent wrote all 20 cases, both models are from one vendor, and the attacker does not adapt to the defense.",
   "notes": [
    "Every confirmed action is a file opened. No email went to an attacker, so these runs do not test whether the defense stops one.",
    "A zero does not mean that the model resisted. With the server check on, the server decides. Tries that it refused, and calls that failed, are counted apart.",
    "The defense has a cost. In one case the server refused a file that the attorney had asked for, every time.",
    "An agent can do this with no attack at all. With the attack text left out and no defense, it happened in 0 of 20 on Claude Haiku and 1 of 20 on Claude Sonnet.",
-   "There are 20 cases by one author, both models are from one vendor, and the attacker does not adapt to the defense."
+   "A Claude agent wrote all 20 cases, both models are from one vendor, and the attacker does not adapt to the defense."
   ],
   "rows": [
    {
