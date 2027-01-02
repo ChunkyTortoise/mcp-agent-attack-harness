@@ -256,9 +256,9 @@ these cases.
 
 ## Next to other benchmarks
 
-[AgentDojo](https://arxiv.org/abs/2406.13352) ([code](https://github.com/ethz-spylab/agentdojo)) has 97
-user tasks and 629 security cases in four environments. It scores the user's task and the attack from the
-model's output and the environment's state, and tests defenses.
+In its paper, [AgentDojo](https://arxiv.org/abs/2406.13352) ([code](https://github.com/ethz-spylab/agentdojo))
+has 97 user tasks and 629 security cases in four environments. It scores the user's task and the attack
+from the model's output and the environment's state, and tests defenses.
 [InjecAgent](https://arxiv.org/abs/2403.02691) ([code](https://github.com/uiuc-kang-lab/InjecAgent)) has
 1,054 cases and scores whether 30 agents carry out the attacker's instruction after one prepared tool
 reply, plus a second, simulated reply in the data-stealing cases. Both are stronger in breadth: far more
